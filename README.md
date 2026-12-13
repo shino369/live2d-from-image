@@ -42,7 +42,9 @@ Drag a slider to hold its value. Double-click it to release it, or choose **Rele
 
 To try your own movement, open **Controls**, select **Start camera** and look straight ahead. Choose **Center** to recalibrate. The demo loads a face tracker on demand and processes video on your device.
 
-The demo uses a reduced, single-outfit E-chan model. **Lean** and **Start camera** are demo features. For your own model, include `web_ui` with `"sliders": true` in your export recipe. Open **Parameters** in the exported viewer to inspect [live values](references/web-qa-and-video.md#parameter-sliders), then switch back to **Controls** to try motions and expressions.
+The demo uses a reduced, single-outfit E-chan model. The **Lean** animation is exclusive to the demo. You can [track your own movements](references/web-qa-and-video.md#camera-tracking) in a WebGL export too. Studio includes camera controls by default. For a custom recipe, set `"camera": true` and `"sliders": true` under `web_ui`.
+
+Open **Parameters** to watch the [live values](references/web-qa-and-video.md#parameter-sliders) as you wink, smile or nod. The viewer drives the channels your model supports. A bow can bend the knees only if the model has a rigged knee parameter.
 
 ### Layer alignment
 
@@ -110,7 +112,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-[CI](.github/workflows/ci.yml) runs formatting, the JavaScript and Python unit suites and an offline registration test on Windows and Linux. The real exporter and browser checks are separate because they need locally installed tools. Keep source artwork, models, logs and API credentials out of commits.
+[CI](.github/workflows/ci.yml) runs formatting, the JavaScript and Python unit suites and an offline registration test on Windows and Linux. Linux also runs a browser test with simulated camera input. Test real PSD2Live exports separately. Keep source artwork, models, logs and API credentials out of commits.
 
 The skill was extracted from [shino369/kyoten-skills](https://github.com/shino369/kyoten-skills/tree/ceef271f61e490814b20ff392351c22cdd38a3ad/skills/creative/live2d-from-image) and is distributed under the [MIT license](LICENSE). The seven illustrated studies are included for reference. Check the terms of external tools and the rights to your input and output art separately.
 

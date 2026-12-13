@@ -609,6 +609,12 @@ button:hover { background: #e8dfff; }
 .tools select { background: var(--ink); color: white; }
 .tools button { background: transparent; color: var(--ink); white-space: nowrap; }
 .tools button:hover { background: var(--soft); }
+#camera-stop { position: absolute; top: 12px; right: 12px; z-index: 2; background: var(--ink); color: white; }
+#camera-controls .line { flex-wrap: wrap; }
+#camera-controls button { padding: 9px 13px; }
+#camera-controls button:disabled { opacity: .55; cursor: default; }
+#camera { background: var(--accent); color: white; }
+#sensitivity { flex: 1; }
 #hit, #error { position: absolute; top: 10px; left: 10px; right: 10px; padding: 10px; background: white; border-radius: 12px; font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
 #error { color: #a42e5c; }
 body:has(#focus[aria-pressed="true"]) :is(aside, header) { display: none; }
@@ -661,6 +667,23 @@ textarea { border-radius: 10px; font: 12px monospace; resize: vertical; }
 """
 
 
+CAMERA_CONTROLS = """
+      <section id="camera-controls">
+        <h2>Camera tracking</h2>
+        <p id="tracking" role="status">Start downloads the face tracker. Video stays on this device.</p>
+        <div class="line">
+          <button class="panel-btn" id="camera" aria-describedby="tracking">Start camera</button>
+          <button class="panel-btn" id="center" disabled>Center</button>
+          <label><input type="checkbox" id="body-follow" checked> Body follow</label>
+        </div>
+        <div class="line">
+          <label for="sensitivity">Sensitivity</label>
+          <input type="range" min="0.5" max="2" step="0.1" value="1" id="sensitivity">
+          <output id="sensitivity-value" for="sensitivity">1.0×</output>
+        </div>
+      </section>"""
+
+
 def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
     """Build export_web/index.html with independent ON/OFF prop/pose toggles.
 
@@ -669,6 +692,15 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
     releases the held sliders on the parameters it changes (the later write wins).
     """
     _check_slider_config(web_ui.get("sliders"))
+    camera = web_ui.get("camera", False)
+    if not isinstance(camera, bool):
+        raise ValueError("web_ui.camera must be true or false")
+    tracking = ""
+    if camera:
+        scripts = Path(__file__).resolve().parent
+        tracking = (scripts / "tracking.mjs").read_text(encoding="utf-8") + "\n" + (
+            scripts / "viewer" / "camera.mjs"
+        ).read_text(encoding="utf-8")
     title = html.escape(str(web_ui.get("title", "Live2D Viewer")))
     cfg_json = (
         json.dumps(dict(web_ui), ensure_ascii=False)
@@ -698,6 +730,7 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
 <use href="#spark" transform="translate(712,472) rotate(18) scale(1.2)" fill="#f899bb"/><use href="#spark" transform="translate(758,441) scale(.53)" fill="#fff"/>
 <use href="#spark" transform="translate(688,140) rotate(8)" fill="#fff"/><use href="#spark" transform="translate(132,534) rotate(12) scale(1.15)" fill="#fff"/><use href="#spark" transform="translate(668,644) scale(.65)" fill="#9485de"/></svg></div>
     <canvas id="stage" aria-label="Avatar preview"></canvas>
+    {'<button id="camera-stop" class="panel-btn" hidden>Stop camera</button>' if camera else ''}
     <div class="tools">
       <select id="zoom" aria-label="Zoom">
         <option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option>
@@ -715,6 +748,7 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
       <button id="params-btn" aria-controls="params" class="panel-btn" aria-pressed="false" hidden>Parameters</button>
     </nav>
     <div id="controls" class="scroll">
+      {CAMERA_CONTROLS if camera else ''}
       <section>
         <h2><label for="expression">Expression</label></h2>
         <select id="expression"><option value="">Default</option></select>
@@ -757,6 +791,7 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
 </main>
 <script type="module">
 import {{ P2LPlayer }} from "./p2l.js";
+{tracking}
 
 const WEB_UI = {cfg_json};
 const canvas = document.getElementById("stage");
@@ -893,6 +928,7 @@ try {{
     togglesEl.appendChild(btn);
   }}
   let autoMotion = true;
+  const camera = {"installCamera(player, held, new Set((WEB_UI.toggles || []).map(t => t.parameter)), () => autoMotion)" if camera else "null"};
   if (WEB_UI.sliders) {{
     const cfg = WEB_UI.sliders === true ? {{}} : WEB_UI.sliders;
     const hide = new Set(cfg.hide || []);
@@ -979,6 +1015,7 @@ try {{
     }};
     document.getElementById("auto-motion").onchange = (e) => {{
       autoMotion = e.target.checked;
+      if (camera?.active) return;
       player.behaviors(autoMotion ? 7 : 0);
       document.getElementById("gaze-hint").hidden = !autoMotion;
     }};
@@ -991,6 +1028,7 @@ try {{
   const origUpdate = player.update.bind(player);
   player.update = (dt) => {{
     applyParams();
+    camera?.update(dt);
     for (const [id, v] of held) player.setParameter(id, v);
     origUpdate(dt);
     refreshParameters?.();
@@ -1002,10 +1040,12 @@ try {{
   }}
   canvas.onpointerdown = (e) => {{ document.getElementById("hit").textContent = player.hitTest(e.clientX, e.clientY) ?? ""; }};
   document.getElementById("mouth").oninput = (e) => {{
+    if (camera) e.target.dataset.manual = "true";
     player.lipSync(Number(e.target.value));
     if (!autoMotion) player.behaviors(8);  // lipSync turns blink, breath and gaze back on
   }};
   canvas.onpointermove = (e) => {{
+    if (camera?.active) return;
     const r = canvas.getBoundingClientRect();
     player.lookAt(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
   }};

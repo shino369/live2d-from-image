@@ -29,6 +29,10 @@ jobs:
           python-version: '3.12'
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - if: runner.os == 'Linux'
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          node e2e/camera.e2e.mjs
       - run: pnpm fixture work/source
       - run: pnpm studio nb3 work/source/parts.json work/replay
       - name: Check offline registration

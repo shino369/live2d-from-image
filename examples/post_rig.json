@@ -40,5 +40,10 @@
       ]
     }
   ],
-  "web_ui": { "title": "Motion probe", "sliders": true, "toggles": [] }
+  "web_ui": {
+    "title": "Motion probe",
+    "sliders": true,
+    "camera": true,
+    "toggles": []
+  }
 }

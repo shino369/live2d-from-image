@@ -44,7 +44,9 @@ pnpm dlx skills add shino369/live2d-from-image --skill live2d-from-image
 
 想讓模型跟著你動，可以開啟 **Controls**，選擇 **Start camera**，然後直視前方。選擇 **Center** 即可重新校正。示範頁面會在需要時載入臉部追蹤工具，並在你的裝置上處理影像。
 
-示範頁面使用只保留一套服裝的 E-chan 精簡版模型。**Lean** 和 **Start camera** 是示範頁面專屬的功能。若要檢查自己的模型，請在匯出設定的 `web_ui` 中加入 `"sliders": true`。在匯出的預覽器中開啟 **Parameters** 查看[即時參數值](references/web-qa-and-video.md#parameter-sliders)，再切回 **Controls** 試用動作和表情。
+示範頁面使用只保留一套服裝的 E-chan 精簡版模型。**Lean** 是示範頁面專屬的動畫。你也可以在匯出的 WebGL 預覽器中[追蹤自己的動作](references/web-qa-and-video.md#camera-tracking)。Studio 預設提供攝影機控制選項。如果使用自訂匯出設定，請在 `web_ui` 中加入 `"camera": true` 和 `"sliders": true`。
+
+開啟 **Parameters**，就能在你眨單眼、微笑或點頭時查看[即時參數值](references/web-qa-and-video.md#parameter-sliders)。預覽器會根據你的動作調整模型支援的參數。只有在模型已綁定膝蓋彎曲參數的情況下，模型才會在你鞠躬時跟著屈膝。
 
 ### 圖層對齊
 
@@ -114,7 +116,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-[CI](.github/workflows/ci.yml) 會在 Windows 和 Linux 上執行格式檢查、JavaScript 和 Python 單元測試，以及離線對齊測試。測試實際的匯出工具與瀏覽器需要在本機安裝相關工具，因此這兩項檢查會另行執行。請勿將原始插畫、模型、記錄檔和 API 憑證提交至儲存庫。
+[CI](.github/workflows/ci.yml) 會在 Windows 和 Linux 上執行格式檢查、JavaScript 和 Python 單元測試，以及離線對齊測試。Linux 上也會使用模擬攝影機執行瀏覽器測試。實際匯出則另行驗證。請勿將原始插畫、模型、記錄檔和 API 憑證提交至儲存庫。
 
 這項技能從 [shino369/kyoten-skills](https://github.com/shino369/kyoten-skills/tree/ceef271f61e490814b20ff392351c22cdd38a3ad/skills/creative/live2d-from-image) 獨立出來，採用 [MIT 授權條款](LICENSE)發布。隨附的七組圖解範例僅供參考。請另行確認外部工具的使用條款，以及輸入和輸出圖稿的相關權利。
 

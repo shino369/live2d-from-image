@@ -1,6 +1,6 @@
 ---
 name: live2d-from-image
-description: Turn a single character illustration, multi-part character sprites (such as Unity/KiriKiri extracted parts), or a Nano Banana 3 (Gemini, Google Flow, Antigravity) parts set into a rigged Live2D Cubism v5 model (.moc3, VTube Studio package, WebGL viewer, GIF, and optional 60fps showcase video) using local See-through part decomposition or NB3 parts, registration and native-pixel re-projection, and PSD2Live headless MCP. Use whenever the user asks to turn an image, illustration, portrait, character sprites, or Nano Banana parts into Live2D, .moc3, VTube Studio, PSD2Live, See-through rig, fix Live2D blink/mouth/headdress 3D parallax, polish an auto-rigged model through review rounds (layered mouth, shut mouth shapes, tongue out, eyelids, body follow, expression cross-fade ghosts), upgrade a Live2D WebGL viewer with independent prop toggles or parameter sliders, or render a deterministic Live2D showcase video.
+description: Turn a single character illustration, multi-part character sprites (such as Unity/KiriKiri extracted parts), or a Nano Banana 3 (Gemini, Google Flow, Antigravity) parts set into a rigged Live2D Cubism v5 model (.moc3, VTube Studio package, WebGL viewer, GIF, and optional 60fps showcase video) using local See-through part decomposition or NB3 parts, registration and native-pixel re-projection, and PSD2Live headless MCP. Use whenever the user asks to turn an image, illustration, portrait, character sprites, or Nano Banana parts into Live2D, .moc3, VTube Studio, PSD2Live, See-through rig, fix Live2D blink/mouth/headdress 3D parallax, polish an auto-rigged model through review rounds (layered mouth, shut mouth shapes, tongue out, eyelids, body follow, expression cross-fade ghosts), upgrade a Live2D WebGL viewer with camera tracking, independent prop toggles or parameter sliders, or render a deterministic Live2D showcase video.
 ---
 
 # Image to Live2D (See-through + PSD2Live Headless MCP)
@@ -154,6 +154,8 @@ l2d validate-moc3 "<out_dir>/export_moc3" --json
 ```
 
 ### Step 3: Visual & Live WebGL QA Loop
+
+For a webcam preview, use the [camera tracking guide](references/web-qa-and-video.md#camera-tracking). Studio includes the controls by default. In custom post-rig recipes set `web_ui.camera` and `web_ui.sliders` to `true`. Serve the export on localhost or HTTPS. Leave camera activation to the user. Test with a simulated stream and check the actual parameter ranges and mesh response. Confirm that a downward nod drives the head first, then the torso and any rigged knees. A level turn or sideways lean should leave the knees straight. Verify the native host separately.
 
 First save a reference pose with its evaluated parameters. Compare the same pose, intermediate
 frames and motion in the new export. The [measurement guide](references/motion-diagnostics.md)

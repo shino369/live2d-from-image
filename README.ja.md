@@ -44,7 +44,9 @@ pnpm dlx skills add shino369/live2d-from-image --skill live2d-from-image
 
 自分の動きに合わせてモデルを動かすには、**Controls** を開き、**Start camera** を選択して正面を向きます。**Center** を選択すると基準位置を再調整できます。デモでは必要なときにフェイストラッキング用のプログラムを読み込み、映像はお使いの端末上で処理します。
 
-デモでは衣装を 1 種類に絞ったエーちゃんの軽量モデルを使っています。**Lean** と **Start camera** はデモ専用の機能です。自分のモデルでもパラメーターを確認するには、書き出し用の設定ファイルの `web_ui` に `"sliders": true` を指定します。書き出したビューアーの **Parameters** で[現在の値](references/web-qa-and-video.md#parameter-sliders)を確認し、**Controls** に戻ってモーションや表情を試せます。
+デモでは衣装を 1 種類に絞ったエーちゃんの軽量モデルを使っています。**Lean** はデモ専用のアニメーションです。書き出した WebGL ビューアーでも[自分の動きをトラッキング](references/web-qa-and-video.md#camera-tracking)できます。Studio ではデフォルトでカメラの操作ボタンが表示されます。独自の設定ファイルを使う場合は、`web_ui` に `"camera": true` と `"sliders": true` を指定します。
+
+**Parameters** を開くと、ウインクしたり、笑ったり、うなずいたりしたときに[パラメーターの値](references/web-qa-and-video.md#parameter-sliders)がリアルタイムで変化する様子を確認できます。ビューアーはモデルが対応しているパラメーターを動かします。お辞儀に合わせて膝が曲がるのは、モデルに膝を曲げるパラメーターがリギングされている場合だけです。
 
 ### レイヤーの位置合わせ
 
@@ -114,7 +116,7 @@ pnpm install --frozen-lockfile
 pnpm check
 ```
 
-[CI](.github/workflows/ci.yml) では、Windows と Linux でフォーマットのチェック、JavaScript と Python の単体テスト、オフラインでの位置合わせテストを実行します。実際の書き出しとブラウザーでの検証にはローカルにインストールしたツールが必要なため、別途実行します。原画、モデル、ログ、API の認証情報はコミットに含めないでください。
+[CI](.github/workflows/ci.yml) では、Windows と Linux でフォーマットのチェック、JavaScript と Python の単体テスト、オフラインでの位置合わせテストを実行します。Linux では模擬カメラを使ったブラウザーのテストも実行します。実際の書き出しは別途検証します。原画、モデル、ログ、API の認証情報はコミットに含めないでください。
 
 このスキルは [shino369/kyoten-skills](https://github.com/shino369/kyoten-skills/tree/ceef271f61e490814b20ff392351c22cdd38a3ad/skills/creative/live2d-from-image) から切り出したもので、[MIT ライセンス](LICENSE)で配布しています。イラストを使った 7 点の作例を参考資料として収録しています。外部ツールの利用規約と、入力・出力するイラストの権利については、別途確認してください。
 

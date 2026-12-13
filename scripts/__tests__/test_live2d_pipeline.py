@@ -702,6 +702,17 @@ def test_patch_web_viewer_escapes_html_script_and_comments(tmp_path: Path):
     assert "p2lReady" in text
 
 
+def test_optional_camera_in_export():
+    for config in ({}, {"camera": False}):
+        assert "getUserMedia" not in lp.build_web_viewer_html(config)
+    html = lp.build_web_viewer_html({"camera": True})
+    assert "outputFacialTransformationMatrixes" in html
+    assert "getUserMedia" in html
+    assert 'id="camera"' in html
+    with pytest.raises(ValueError, match="web_ui.camera"):
+        lp.build_web_viewer_html({"camera": "false"})
+
+
 def test_web_viewer_should_carry_the_slider_panel_and_its_config():
     text = lp.build_web_viewer_html({"sliders": {"groups": {"Outfit": ["ParamOutfit"]}, "hide": ["ParamX"]}})
 

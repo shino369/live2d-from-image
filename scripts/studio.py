@@ -87,6 +87,7 @@ def compile_rig(rows, plan):
     axes, chains = [], []
     rig.update(author_axes=axes, physics_modifiers=chains)
     rig["web_ui"]["title"] = plan.get("name","Avatar")
+    rig["web_ui"]["camera"] = plan.get("camera", True)
     rig["disable_modifiers"].extend(["eye.see-through","brow.see-through","simulation","outfit.creature"])
     if plan.get("compact_310"):
         rig["disable_modifiers"].append("brow.blink")

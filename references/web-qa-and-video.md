@@ -54,6 +54,32 @@ Include a `"web_ui"` section in `post_rig.json` (or run `live2d_pipeline.py patc
 - `exclusive_group`: turns off sibling toggles sharing the same parameter (e.g., mutually exclusive arm poses).
 - `requires`: automatically enables a prerequisite toggle (e.g., enabling `SketchText` turns on `Sketchbook`, and turning off `Sketchbook` turns off `SketchText`).
 
+### Camera tracking
+
+Studio and [the sample recipe](../examples/post_rig.json) include **Start camera**. Set `"camera": false` at the top of a Studio profile to omit it. Custom post-rig recipes opt in with `"web_ui": { "camera": true, "sliders": true }`. For `patch-web`, give `--config` just the inner object alongside any existing toggles. Back up custom HTML first. Keep the skill's `scripts/tracking.mjs` and `scripts/viewer/camera.mjs` beside the exporter in their original locations. It embeds both in the HTML.
+
+1. Serve the generated folder with `python -m http.server 8000 --bind 127.0.0.1 --directory export_web` and open `http://127.0.0.1:8000/`. Use HTTPS on other devices.
+2. Under **Controls**, choose **Start camera**. Look straight ahead, eyes open and lips relaxed. Select **Center** after changing your seat or camera position. If you blink during calibration the eye reference waits for both eyes to open.
+3. Adjust **Sensitivity** for turns, gaze and lean. Uncheck **Body follow** for facial tracking alone. Open **Parameters** and release any held sliders before judging the response. A held slider takes priority. Channels assigned to pose toggles are reserved.
+4. Camera mode suspends clips, expressions, automatic movement and the manual mouth control. **Stop camera** restores the selections. Hiding the tab stops the camera. Losing the face eases driven channels back to their defaults.
+
+**Privacy and dependencies.** Start requests video only. After permission, the browser fetches integrity-checked MediaPipe Tasks Vision 0.10.32 assets from jsDelivr and Face Landmarker float16 v1 from Google Storage. The hosts receive asset requests. Frames and landmark data stay in the browser. The first load needs a network connection. A restrictive content security policy may block downloads, blob scripts or WebAssembly. If startup fails, check permissions and network access. Pointer and manual controls still work.
+
+**Rig requirements.** The viewer checks runtime IDs and clamps values to their declared ranges. It expects standard Live2D units and orientation. An existing parameter can still have no visible effect if the mesh has no keyforms.
+
+| Input                | Supported channels (omit the `Param` prefix here)                        |
+| -------------------- | ------------------------------------------------------------------------ |
+| Head, lean and torso | `AngleX/Y/Z`, `BodyAngleX/Y/Z`, `Knee`                                   |
+| Blink, wink and gaze | `EyeLOpen`, `EyeROpen`, `EyeBallX/Y`                                     |
+| Brows and smile      | `BrowLY/RY`, `BrowLAngle/RAngle`, `MouthForm`, `MouthCornerL/R`, `Cheek` |
+| Lips                 | `MouthOpenY`, `A`, `I`, `U`, `E`, `O`, `RoundU`, `RoundO`                |
+
+Vowel weights approximate visible lip shapes without listening to speech. Check a closed mouth, a wide smile, a small U and a larger O. A rig with only `ParamMouthOpenY` gets opening and closing. For a wink, check the closed eyelid on the mirrored side and confirm the other eye still tracks.
+
+**Diagnosing a weak nod.** Compare `ParamAngleY`, `ParamBodyAngleY` and `ParamKnee` during a slow bow. The projected eye-to-nose distance can barely change during a real nod. Use the fitted 3D rotation with a calibrated landmark-depth fallback. Subtract neutral values from the same signal source. A 17° downward test at 1× produces about −18° head pitch and −5° body pitch after settling on a standard rig. The [knee mapping](standalone.md) needs both pitch axes and a rigged knee channel. Test a small nod, diagonal bow, upward glance and level turn. Verify the feet and clothing visually. Tracking cannot create a missing bend or anchor the feet of an arbitrary rig.
+
+Run `node e2e/camera.e2e.mjs` after installing Playwright Chromium and the project dependencies. This browser regression uses simulated camera and detector inputs. Also exercise a real export before delivery. Web preview settings do not configure native VTube Studio tracking.
+
 ### Parameter sliders
 
 The exported viewer opens on **Controls**. Select expressions, motions and configured pose switches here. Choose a background, zoom in or use **Hide controls** for a larger stage. Press Escape or **Show controls** to return. On portrait phones the panel sits below the model. Existing exports keep their original interface until you re-export or run `patch-web` again.
