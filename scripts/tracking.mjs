@@ -22,7 +22,7 @@ export function cameraDriver(ranges, reserved) {
       const eye = /^Eye[LR]Open$/.test(name);
       const tau = torso ? 0.18 : eye ? (to < before ? 0.013 : 0.039) : 0.055;
       let next = before + (to - before) * (1 - Math.exp(-dt / tau));
-      if (name === 'Knee') {
+      if (name === 'Knee' && target.AngleY !== undefined) {
         const head = held.get('ParamAngleY') ?? values.get('ParamAngleY');
         const pitch =
           held.get('ParamBodyAngleY') ?? values.get('ParamBodyAngleY');

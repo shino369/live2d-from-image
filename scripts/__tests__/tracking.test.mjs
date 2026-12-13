@@ -58,6 +58,20 @@ test('follows lagged body pitch and lets held values override the knee input', (
   expect(driver.step(down, 2, false, new Map()).get('ParamKnee')).toBe(0);
 });
 
+test('eases back to the rig knee default when tracking loses the face', () => {
+  const driver = cameraDriver(
+    ['AngleY', 'BodyAngleY', 'Knee'].map((name) => ({
+      id: 'Param' + name,
+      min: -30,
+      max: 30,
+      default: name === 'Knee' ? 0.2 : 0,
+    })),
+    new Set()
+  );
+  driver.step({ AngleY: -22, BodyAngleY: -6.6 }, 2, true, new Map());
+  expect(driver.step({}, 2, true, new Map()).get('ParamKnee')).toBeCloseTo(0.2);
+});
+
 function sample({
   pitch = 0,
   yaw = 0,
