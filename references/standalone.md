@@ -81,6 +81,17 @@ The first command is a smoke test. The second lists mesh IDs and ranges. Substit
 
 Audit exit 1 flags a triangle whose sign changed or whose absolute area fell below 5% of its neutral value. Exit 2 indicates bad data. Frame numbers start at zero. `max_travel_px` includes head travel in model coordinates. `longest_limit_s` measures consecutive samples within the outer 1% of either normalized driver endpoint. A zero value can mean a dead driver. Inspect the recorded `actual` values and compare the root and tip relative to their moving parent. Check transitions and gaps visually even after a clean audit.
 
+## VTube Studio inputs
+
+VTube Studio tracks the face and drives the parameters in the compiled model. Its [input mappings](https://github.com/DenchiSoft/VTubeStudio/wiki/VTS-Model-Settings) live in `.vtube.json`. The browser's MediaPipe runtime stays in the web viewer.
+
+Studio and the example recipe enable `"vts_tracking": true`. Set this top-level flag in a custom post-rig recipe to opt in, or set it to `false` in a Studio profile to retain the stock export. The pass runs on a fresh, validated single-model export with matching filenames. It leaves existing output assignments and hotkeys intact. Check `vts_validation.added_mappings` in `export_report.json`. An empty list means no assignments were added.
+
+- **Vowels.** Each available `ParamA/I/U/E/O` uses its matching `VoiceA/I/U/E/O` input. Optional `ParamRoundU` and `ParamRoundO` use the corresponding voice inputs too. Enable and calibrate [microphone lip sync](https://github.com/DenchiSoft/VTubeStudio/wiki/Lipsync) in VTube Studio. Check silence, speech and the existing camera mouth opening for double motion.
+- **Knees.** A rigged `ParamKnee` uses a clamped, smoothed `FaceAngleY` mapping. The starting preset assumes negative pitch down, with 0 at −4° and 0.86 at −19°. Test level turns, looking up and a slow bow. Adjust the range if your tracker or rig uses different units or direction. This is a single-input approximation of the web viewer's delayed torso response. Foot anchoring still depends on your rig.
+
+Use a separate test folder. Back up any installed model settings before replacing them. Manifest checks cannot verify tracking or rendering in the desktop app.
+
 ## Keep secondary motion coherent
 
 - **Knees.** Give thigh, knee, shin and all leg coverings a shared bend axis. Weight lateral motion around the knee and ease it out above the ankle. For negative pitch down, one tested viewer used `u = clamp((min(-headY, -bodyY/0.30) - 4)/15, 0, 1)` and `bend = 0.86*u*u*(3-2*u)` in degrees. Test level turns, glances and a sustained bow. If the body does not follow pitch, this formula will hold the knees straight. A viewer may offset the camera by evaluated foot travel after each reset to its base transform. A native host needs its own tested input mapping.

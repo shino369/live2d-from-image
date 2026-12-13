@@ -40,6 +40,7 @@
       ]
     }
   ],
+  "vts_tracking": true,
   "web_ui": {
     "title": "Motion probe",
     "sliders": true,

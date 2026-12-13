@@ -702,6 +702,47 @@ def test_patch_web_viewer_escapes_html_script_and_comments(tmp_path: Path):
     assert "p2lReady" in text
 
 
+def test_vts_tracking_adds_only_missing_rigged_channels(tmp_path):
+    ids = ["ParamKnee", "ParamA", "ParamRoundU", "ParamO", "ParamE"]
+    _write_valid_moc3_package(tmp_path, param_ids=ids, vtube=True)
+    path = tmp_path / "hero.vtube.json"
+    row = {"Input": "Custom", "OutputLive2D": "ParamE"}
+    data = {"FileReferences": {"Model": "hero.model3.json"}, "ParameterSettings": [row], "Hotkeys": [1]}
+    path.write_text(json.dumps(data))
+    assert lp.add_vts_tracking(tmp_path) == ["ParamA", "ParamO", "ParamRoundU", "ParamKnee"]
+    first = path.read_bytes()
+    assert lp.add_vts_tracking(tmp_path) == []
+    assert path.read_bytes() == first
+    result = json.loads(first)
+    assert result["Hotkeys"] == [1]
+    settings = result["ParameterSettings"]
+    assert settings[0] == row
+    assert [p["Input"] for p in settings[1:]] == ["VoiceA", "VoiceO", "VoiceU", "FaceAngleY"]
+    knee = settings[-1]
+    assert knee["ClampInput"] and knee["ClampOutput"]
+    assert knee["InputRangeLower"] < knee["InputRangeUpper"] < 0
+    assert knee["OutputRangeLower"] > knee["OutputRangeUpper"] == 0
+
+
+def test_vts_tracking_skips_ambiguous_or_unmatched_exports(tmp_path):
+    assert lp.add_vts_tracking(tmp_path) == []
+    (tmp_path / "hero.vtube.json").write_text("{}")
+    assert lp.add_vts_tracking(tmp_path) == []
+    _write_valid_moc3_package(tmp_path, vtube=True)
+    assert lp.add_vts_tracking(tmp_path) == []
+    path = tmp_path / "hero.vtube.json"
+    path.write_text('{"ParameterSettings":[],"FileReferences":{"Model":"other.model3.json"}}')
+    assert lp.add_vts_tracking(tmp_path) == []
+    path.write_text('{"ParameterSettings":[],"FileReferences":{"Model":"hero.model3.json"}}')
+    model = tmp_path / "hero.model3.json"
+    original = model.read_text()
+    model.write_text(original.replace("hero.moc3", "other.moc3"))
+    assert lp.add_vts_tracking(tmp_path) == []
+    model.write_text(original)
+    (tmp_path / "hero.moc3").write_bytes(b"bad")
+    assert lp.add_vts_tracking(tmp_path) == []
+
+
 def test_optional_camera_in_export():
     for config in ({}, {"camera": False}):
         assert "getUserMedia" not in lp.build_web_viewer_html(config)
@@ -1493,7 +1534,7 @@ def test_run_p2l_pipeline_ephemeral_port_redaction_extra_poses_and_modes(tmp_pat
     expr_path = tmp_path / "exprs.json"
     expr_path.write_text(json.dumps([{"id": "exp_1", "name": "E1", "entries": []}]), encoding="utf-8")
     post_rig_path = tmp_path / "post_rig.json"
-    post_rig_path.write_text(json.dumps({"web_ui": {"title": "Hero", "toggles": []}}), encoding="utf-8")
+    post_rig_path.write_text(json.dumps({"vts_tracking": True, "web_ui": {"title": "Hero", "toggles": []}}), encoding="utf-8")
     # F11: 4 extra poses + 6 defaults = 10 -> must APPEND (keep ParamMouthOpenY=1.0 & head turns!) and chunk into 2 pages
     extra_poses = tmp_path / "extra.json"
     extra_poses.write_text(json.dumps([{"ParamAngleX": 10.0}] * 4), encoding="utf-8")

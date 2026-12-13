@@ -155,6 +155,8 @@ l2d validate-moc3 "<out_dir>/export_moc3" --json
 
 ### Step 3: Visual & Live WebGL QA Loop
 
+For native VTube Studio exports, check [tracking inputs](references/standalone.md#vtube-studio-inputs) and `vts_validation.added_mappings` in the export report. The sample recipe and Studio enable `vts_tracking`. Verify the actual rig in VTube Studio before claiming playback support.
+
 For a webcam preview, use the [camera tracking guide](references/web-qa-and-video.md#camera-tracking). Studio includes the controls by default. In custom post-rig recipes set `web_ui.camera` and `web_ui.sliders` to `true`. Serve the export on localhost or HTTPS. Leave camera activation to the user. Test with a simulated stream and check the actual parameter ranges and mesh response. Confirm that a downward nod drives the head first, then the torso and any rigged knees. A level turn or sideways lean should leave the knees straight. Verify the native host separately.
 
 First save a reference pose with its evaluated parameters. Compare the same pose, intermediate

@@ -1096,6 +1096,46 @@ def _extract_moc3_param_ids(raw: bytes) -> set[str] | None:
     }
 
 
+def add_vts_tracking(folder: Path) -> list[str]:
+    """Extend one fresh PSD2Live export, preserving existing output assignments."""
+    files = sorted(folder.rglob("*.vtube.json"))
+    if len(files) != 1:
+        return []
+    path = files[0]
+    stem = path.name.removesuffix(".vtube.json")
+    model = path.with_name(stem + ".model3.json")
+    moc = path.with_name(stem + ".moc3")
+    for file in (path, model, moc):
+        if not file.is_file() or not file.resolve().is_relative_to(folder.resolve()):
+            return []
+    config = json.loads(path.read_text(encoding="utf-8-sig"))
+    settings = config.get("ParameterSettings")
+    if not isinstance(settings, list) or config.get("FileReferences", {}).get("Model") != model.name:
+        return []
+    if json.loads(model.read_text(encoding="utf-8-sig"))["FileReferences"]["Moc"] != moc.name:
+        return []
+    ids = _extract_moc3_param_ids(moc.read_bytes()) or set()
+    assigned = {row["OutputLive2D"] for row in settings}
+    added = []
+    for suffix in ("A", "I", "U", "E", "O", "RoundU", "RoundO", "Knee"):
+        output = "Param" + suffix
+        if output not in ids or output in assigned:
+            continue
+        knee = suffix == "Knee"
+        settings.append(dict(
+            Folder="", Name="Bow knee bend" if knee else "Voice " + suffix,
+            Input="FaceAngleY" if knee else "Voice" + suffix[-1],
+            InputRangeLower=-19 if knee else 0, InputRangeUpper=-4 if knee else 1,
+            OutputRangeLower=0.86 if knee else 0, OutputRangeUpper=0 if knee else 1,
+            ClampInput=True, ClampOutput=True, UseBlinking=False, UseBreathing=False,
+            OutputLive2D=output, Smoothing=30 if knee else 8, Minimized=False,
+        ))
+        added.append(output)
+    if added:
+        path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return added
+
+
 def validate_moc3_dir(moc3_dir: Path, *, require_vtube_json: bool = False) -> dict[str, Any]:
     """Validate *.moc3 header, *.model3.json references, groups, and physics3 consistency."""
     issues: list[str] = []
@@ -2050,6 +2090,9 @@ def run_p2l_pipeline(
                         if "vtube-studio" in target_names
                         else None
                     )
+                    if (vts_check and vts_check["ok"] and export_results["vtube-studio"]["ok"]
+                            and recipe and recipe.get("vts_tracking") is True):
+                        vts_check["added_mappings"] = add_vts_tracking(out_resolved / "export_vtube-studio")
                     loss_summary = summarize_export_losses(export_results)
                     report = {
                         "name": name,
