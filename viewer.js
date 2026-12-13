@@ -896,10 +896,10 @@ export class P2LPlayer {
 }
 
 
-const WEB_UI={"title":"Live2D From Image","sliders":{"groups":{"Angles":["ParamAngleX","ParamAngleY","ParamAngleZ"],"Pose":["ParamEyeExpr","ParamTongue","ParamBlush","ParamArmPose","ParamPaws"],"Ears":["ParamEarTilt","ParamEarDroop"]},"hide":["ParamOutfit"]},"prop_expression_ids":["exp_moe_sleeve","exp_tongue_toggle","exp_droop_ears","outfit_kareshirt","outfit_pop","exp_paws"],"toggles":[{"id":"moe_sleeve","label":"Hands up","parameter":"ParamArmPose","on_value":1,"off_value":0},{"id":"shirt_paws","label":"Sleeve paws","parameter":"ParamPaws","on_value":1,"off_value":0,"requires":"moe_sleeve"},{"id":"tongue_out","label":"Tongue out","parameter":"ParamTongue","on_value":1,"off_value":0},{"id":"droop_ears","label":"Droop ears","parameter":"ParamEarDroop","on_value":1,"off_value":0}]}, actions=[{"id":"modifier:m29:6d6f74696f6e","name":"Idle","duration":12,"loop":true},{"id":"modifier:m30:6d6f74696f6e","name":"Blink","duration":1.2,"loop":false},{"id":"modifier:m31:6d6f74696f6e","name":"Nod","duration":1.58,"loop":false},{"id":"modifier:m32:6d6f74696f6e","name":"Shake","duration":1.67,"loop":false},{"id":"modifier:m33:6d6f74696f6e","name":"Talk","duration":6.0399995,"loop":false}];
+const WEB_UI={"title":"Live2D From Image","sliders":{"groups":{"Angles":["ParamAngleX","ParamAngleY","ParamAngleZ","ParamBodyAngleZ","ParamBodyAngleX","ParamBodyAngleY"],"Pose":["ParamEyeExpr","ParamTongue","ParamBlush","ParamArmPose","ParamPaws"],"Ears":["ParamEarTilt","ParamEarDroop"]},"hide":["ParamOutfit"]},"prop_expression_ids":["exp_moe_sleeve","exp_tongue_toggle","exp_droop_ears","outfit_kareshirt","outfit_pop","exp_paws"],"toggles":[{"id":"moe_sleeve","label":"Hands up","parameter":"ParamArmPose","on_value":1,"off_value":0},{"id":"shirt_paws","label":"Sleeve paws","parameter":"ParamPaws","on_value":1,"off_value":0,"requires":"moe_sleeve"},{"id":"tongue_out","label":"Tongue out","parameter":"ParamTongue","on_value":1,"off_value":0},{"id":"droop_ears","label":"Droop ears","parameter":"ParamEarDroop","on_value":1,"off_value":0}]}, actions=[{"id":"modifier:m29:6d6f74696f6e","name":"Idle","duration":12,"loop":true},{"id":"modifier:m30:6d6f74696f6e","name":"Blink","duration":1.2,"loop":false},{"id":"modifier:m31:6d6f74696f6e","name":"Nod","duration":1.58,"loop":false},{"id":"modifier:m32:6d6f74696f6e","name":"Shake","duration":1.67,"loop":false},{"id":"modifier:m33:6d6f74696f6e","name":"Talk","duration":6.0399995,"loop":false}];
 const canvas=document.querySelector("#stage");
 try {
- const player=await P2LPlayer.create(canvas,"./player.wasm","./echan-demo.p2lrt");
+ const player=await P2LPlayer.create(canvas,"./player.wasm","./echan-demo.p2lrt?v=21");
   const select = document.getElementById("clip");
   for (const id of player.clips) select.add(new Option(id, id));
   select.onchange = () => player.play(select.value || null);
@@ -1215,7 +1215,7 @@ try {
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w*h===0)return;
     const [spanX,spanY,cx,cy]={tail:[1570,2000,752,956],full:[1560,2770,765,1360],face:[1170,1040,715,466],bust:[1250,1390,712,650]}[$('frame').value];
-    const s=Math.min(w/spanX,h/spanY);
+    const s=Math.min(w/(spanX+({face:270,bust:260,tail:130,full:100}[$('frame').value])),h/spanY);
     Object.assign(player.view,{zoom:s/Math.min(w/player.width,h/player.height),x:(player.width/2-cx)*s,y:(player.height/2-cy)*s});
   };
   new ResizeObserver(fit).observe(canvas);
@@ -1270,6 +1270,130 @@ function kneeFromPose(pitch,bodyPitch) {
   const foot=player.meshIds.indexOf('ArtMeshFootwear2');
   const centre=()=>{const a=player.meshVertices(foot);let x=0,y=0;for(let j=0;j<a.length;j+=2){x+=a[j];y+=a[j+1]}return [x*2/a.length,y*2/a.length]};
   const origin=centre();
+  const tracking=$('tracking'),cam=$('camera'),center=$('center')
+  const video=document.createElement('video')
+  video.muted=true;video.playsInline=true
+  let mode='',token=0,tracker=null,stream=null,baseline=null,latest=null
+  let lastFrame=-1,lastDetection=-1,lastGood=-Infinity,phase=0
+  let targetPose={X:0,Y:0,Z:0,lean:0},pose={X:0,Y:0,Z:0,lean:0}
+  const hint=document.querySelector('.hint'),pointerHint=hint.textContent
+  function status(state,text){
+    hint.textContent=state==='test'?'Watch the head tilt and shoulders follow.':mode==='camera'?text:pointerHint
+    if(tracking.dataset.state===state&&tracking.textContent===text)return
+    tracking.dataset.state=state;tracking.textContent=text
+    center.disabled=state!=='active'
+  }
+  const limit=(v,max)=>Math.max(-max,Math.min(max,v))
+  const dead=(v,t)=>Math.sign(v)*Math.max(0,Math.abs(v)-t)
+  function stopFollow(){
+    if(!mode)return
+    mode='';token++;$('stop-camera').hidden=true;select.options[0].text='Follow pointer'
+    stream?.getTracks().forEach(t=>t.stop());stream=null
+    video.pause();video.srcObject=null
+    tracker?.close();tracker=null
+    latest=baseline=null;lastGood=-Infinity;lastFrame=-1;lastDetection=-1
+    targetPose={X:0,Y:0,Z:0,lean:0};pose={...targetPose}
+    pressed('camera',false);pressed('lean-test',false)
+    cam.textContent='Start camera';status('off','Camera tracking runs on your device.')
+    resetPose();player.lookAt(0,0)
+  }
+  function beginFollow(next){
+    stopFollow()
+    select.value='';player.play(null);scan(false)
+    activeClip=null;$('replay').disabled=true;mode=next;phase=0;player.lookAt(0,0);$('params-reset').click()
+    select.options[0].text=next==='test'?'Side lean':'Camera tracking'
+    $('stop-camera').hidden=next!=='camera'
+    return ++token
+  }
+  $('lean-test').onclick=()=>{
+    if(mode==='test'){stopFollow();return}
+    beginFollow('test');pressed('lean-test',true)
+    status('test','Leaning side to side. Tap Lean to stop.')
+  }
+  async function makeTracker(){
+    const {FaceLandmarker}=await import('./vision.js')
+    const response=await fetch('https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',{credentials:'omit',referrerPolicy:'no-referrer',integrity:'sha256-ZBhOIpsmMQe8K4BMZiXbE0H/K7cxh0sLzC/mVE4Lyf8='})
+    if(!response.ok)throw Error('Could not load face model')
+    return FaceLandmarker.createFromOptions({
+      wasmLoaderPath:new URL('./loader.js',location.href).href,
+      wasmBinaryPath:new URL('./vision.wasm',location.href).href
+    },{baseOptions:{modelAssetBuffer:new Uint8Array(await response.arrayBuffer()),delegate:'CPU'},runningMode:'VIDEO',numFaces:1})
+  }
+  function failCamera(e){
+    stopFollow()
+    status('error',e.name==='NotAllowedError'?'Camera access blocked. Check browser permissions.':e.name==='NotFoundError'?'No camera found.':'Camera unavailable. Try Lean instead.')
+    console.warn('Camera tracking',e.name,e.message.slice(0,140))
+  }
+  cam.onclick=async()=>{
+    if(mode==='camera'){stopFollow();return}
+    const version=beginFollow('camera')
+    pressed('camera',true);cam.textContent='Stop camera';status('loading','Starting on-device tracking…')
+    try{
+      const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})
+      if(token!==version){media.getTracks().forEach(t=>t.stop());return}
+      stream=media
+      media.getVideoTracks()[0].onended=()=>{if(token===version)stopFollow()}
+      video.srcObject=media
+      await video.play()
+      if(token!==version)return
+      const t=await makeTracker()
+      if(token!==version){t.close();return}
+      tracker=t;status('waiting','Look at the camera to center.')
+    }catch(e){if(version===token)failCamera(e)}
+  }
+  $('stop-camera').onclick=stopFollow
+  new IntersectionObserver(([entry])=>{
+    $('stop-camera').classList.toggle('inline-visible',entry.intersectionRatio>.95)
+  },{threshold:.95}).observe(cam)
+  center.onclick=()=>{if(latest){baseline=latest;targetPose={X:0,Y:0,Z:0,lean:0}}}
+  addEventListener('pagehide',stopFollow)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='camera')stopFollow()})
+  function cameraStep(now){
+    if(!tracker)return
+    if(video.readyState>=2&&now-lastDetection>38&&video.currentTime!==lastFrame){
+      lastFrame=video.currentTime;lastDetection=now
+      const f=tracker.detectForVideo(video,now).faceLandmarks[0]
+      if(f){
+        const a=f[33],b=f[263],n=f[1],w=video.videoWidth,h=video.videoHeight
+        const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,l2=dx*dx+dy*dy
+        if(l2>400){
+          const cx=(b.x+a.x)*.5,cy=(b.y+a.y)*.5
+          const nx=(n.x-cx)*w,ny=(n.y-cy)*h
+          latest={x:cx,roll:-Math.atan2(dy,dx)*180/Math.PI,yaw:-(nx*dx+ny*dy)/l2,pitch:(nx*dy-ny*dx)/l2}
+          baseline??=latest
+          const roll=dead(latest.roll-baseline.roll,1.1)
+          const shift=dead(baseline.x-latest.x,.016)
+          targetPose={
+            X:limit(dead(latest.yaw-baseline.yaw,.025)*93,30),
+            Y:limit(dead(latest.pitch-baseline.pitch,.04)*78,24),
+            Z:limit(roll*.61,16),
+            lean:limit(roll*.41+shift*39,10)
+          }
+          lastGood=now;status('active','Tracking on device. Use Center to recalibrate.')
+        }
+      }
+    }
+    if(now-lastGood>380){
+      targetPose={X:0,Y:0,Z:0,lean:0}
+      latest=null;status('waiting','Looking for a face…')
+    }
+  }
+  function stepFollow(dt){
+    if(!mode)return
+    if(mode==='camera'){
+      try{cameraStep(performance.now())}catch(e){failCamera(e);return}
+    }else{
+      phase+=dt
+      const a=Math.sin(phase*1.28)
+      targetPose={X:3*a,Y:-3*a*a,Z:14*a,lean:10*a}
+    }
+    const factor=1-Math.exp(-dt/.065)
+    for(const key of ['X','Y','Z','lean']){
+      pose[key]+=(targetPose[key]-pose[key])*factor
+      if(key!=='lean')player.setParameter('ParamAngle'+key,pose[key])
+    }
+  }
+
   const origUpdate=player.update.bind(player);
   player.update=dt=>{
     applyParams();
@@ -1284,9 +1408,10 @@ function kneeFromPose(pitch,bodyPitch) {
     const tongue=activeState.get('tongue_out')||held.get('ParamTongue')>=.5;
     player.setParameter('ParamMouthOpenY',tongue?0:open);
     player.setParameter('ParamMouthPressLipOpen',tongue?-1:0);
+    stepFollow(dt);
     const vals=player.parameterValues(),ko=1-Math.exp(-dt/BODY_LAG);
     for(const axis of 'XYZ'){
-      const target=$('body-follow').checked?vals[iAng[axis]]*BODY_SHARE[axis]:0;
+      const target=$('body-follow').checked?(mode&&axis==='Z'&&!held.has('ParamAngleZ')?pose.lean:vals[iAng[axis]]*BODY_SHARE[axis]):0;
       body[axis]+=(target-body[axis])*ko;
       player.setParameter('ParamBodyAngle'+axis,body[axis]);
     }
@@ -1311,10 +1436,15 @@ function kneeFromPose(pitch,bodyPitch) {
     for(const v of VOWELS){
       vowelW[v]+=((weights[v]||0)-vowelW[v])*k;
       const id=VOWEL_PARAM[v];
-      player.setParameter(id,(held.get(id)??vowelW[v])*voiced);
+      const amount=(held.get(id)??vowelW[v])*voiced
+      player.setParameter(id,amount)
+      if(v==='u'||v==='o'){
+        const shape='ParamRound'+v.toUpperCase()
+        player.setParameter(shape,held.get(shape)??amount)
+      }
     }
     if(tongue)player.setParameter('ParamMouthPressLipOpen',-1);
-    player.behaviors(autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
+    player.behaviors(autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (mode||sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
     origUpdate(dt);
     if($('frame').value==='full'){
       fit();
@@ -1343,6 +1473,7 @@ for(const [i,o] of Array.from(select.options).slice(1).entries()){
 select.add(new Option('Head sweep','sweep'))
 let activeClip=null,elapsed=0
 function chooseMotion(id){
+ stopFollow()
  scan(false)
  select.value=id
  activeClip=actions.find(m=>m.id===id)
@@ -1421,8 +1552,8 @@ canvas.addEventListener('pointerdown',e=>{
 })
 canvas.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')player.lookAt(0,0)})
 const look=canvas.onpointermove
-canvas.onpointermove=e=>{if(!select.value)look(e)}
-$('talk').onclick=()=>{chooseMotion('');demo(!talk)}
+canvas.onpointermove=e=>{if(!mode&&!select.value)look(e)}
+$('talk').onclick=()=>{if(!mode)chooseMotion('');demo(!talk)}
 resetAll()
 $('loading').hidden=true
 if(matchMedia('(pointer:coarse)').matches)document.querySelector('.hint').textContent='Drag on the stage to guide her gaze.'
