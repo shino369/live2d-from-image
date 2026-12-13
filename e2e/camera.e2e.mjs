@@ -202,6 +202,19 @@ try {
     ['ended', true, 'Smile', 'Test', 7]
   );
   await page.click('#controls-btn');
+  await page.evaluate(() => {
+    window.lost = false;
+    const mouth = document.querySelector('#mouth');
+    mouth.value = '0.8';
+    mouth.dispatchEvent(new Event('input'));
+  });
+  await page.click('#params-btn');
+  await page.uncheck('#auto-motion');
+  await page.click('#controls-btn');
+  await page.click('#camera');
+  await page.waitForFunction(() => !document.querySelector('#center').disabled);
+  await page.click('#camera');
+  assert.equal(await page.evaluate(() => player.flags), 0);
   await page.evaluate(() => (window.delay = true));
   await page.click('#camera');
   await page.waitForFunction(() => !!window.allow);

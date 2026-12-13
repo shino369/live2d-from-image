@@ -117,8 +117,9 @@ function installCamera(player, held, reserved, automatic) {
       player.expression(expression.value || null);
       player.play(clip.value || null);
       player.lookAt(0, 0);
-      if (s.manual) player.lipSync(Number(mouth.value));
-      player.behaviors((automatic() ? 7 : 0) | (s.manual ? 8 : 0));
+      const manual = mouth.dataset.manual === 'true';
+      if (manual) player.lipSync(Number(mouth.value));
+      player.behaviors((automatic() ? 7 : 0) | (manual ? 8 : 0));
     }
     el('gaze-hint').hidden = !automatic();
     status(message);
@@ -181,7 +182,6 @@ function installCamera(player, held, reserved, automatic) {
       }
       s.tracker = tracker;
       s.ready = true;
-      s.manual = mouth.dataset.manual === 'true';
       for (const e of [clip, expression, mouth]) e.disabled = true;
       player.play(null);
       player.expression(null);

@@ -1015,6 +1015,7 @@ try {{
     }};
     document.getElementById("auto-motion").onchange = (e) => {{
       autoMotion = e.target.checked;
+      if (camera) document.getElementById("mouth").dataset.manual = "false";
       if (camera?.active) return;
       player.behaviors(autoMotion ? 7 : 0);
       document.getElementById("gaze-hint").hidden = !autoMotion;
