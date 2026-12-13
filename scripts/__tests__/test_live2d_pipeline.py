@@ -743,6 +743,18 @@ def test_vts_tracking_skips_ambiguous_or_unmatched_exports(tmp_path):
     assert lp.add_vts_tracking(tmp_path) == []
 
 
+@pytest.mark.parametrize("bad", ["invalid", "{}"])
+def test_bad_vts_settings_reach_report(tmp_path, bad):
+    _write_valid_moc3_package(tmp_path, vtube=True)
+    path = tmp_path / "hero.vtube.json"
+    text = '{"FileReferences":{"Model":"hero.model3.json"},"ParameterSettings":[' + bad + ']}'
+    path.write_text(text)
+    check = {"ok": True, "issues": []}
+    lp.apply_vts_tracking(tmp_path, check)
+    assert not check["ok"] and check["issues"]
+    assert path.read_text() == text
+
+
 def test_optional_camera_in_export():
     for config in ({}, {"camera": False}):
         assert "getUserMedia" not in lp.build_web_viewer_html(config)
@@ -1270,6 +1282,10 @@ class FakeP2LClient:
             out_dir = Path(kwargs["output_directory"])
             if kwargs["target"] in ("moc3", "vtube-studio"):
                 _write_valid_moc3_package(out_dir, stem="demo", vtube=(kwargs["target"] == "vtube-studio"))
+            if kwargs["target"] == "vtube-studio":
+                (out_dir / "demo.moc3").write_bytes(_make_valid_moc3_bytes(["ParamA"]))
+                (out_dir / "demo.vtube.json").write_text(
+                    '{"FileReferences":{"Model":"demo.model3.json"},"ParameterSettings":[]}')
             if kwargs["target"] == "web":
                 (out_dir / "index.html").write_text("<html>old</html>", encoding="utf-8")
             res: dict = {"exported": kwargs["target"]}
@@ -1612,6 +1628,9 @@ def test_run_p2l_pipeline_ephemeral_port_redaction_extra_poses_and_modes(tmp_pat
         wait_fn=lambda *a, **kw: None,
         client_factory=capture_client,
     )
+    assert report["vts_validation"]["added_mappings"] == ["ParamA"]
+    native = json.loads((out_dir / "export_vtube-studio/demo.vtube.json").read_bytes())
+    assert native["ParameterSettings"][0]["Input"] == "VoiceA"
     # F7: default port=0 picks a real ephemeral port > 0
     assert seen_ports[0] > 0
     # F10: bearer token redacted from logs on disk

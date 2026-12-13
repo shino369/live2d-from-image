@@ -1096,6 +1096,15 @@ def _extract_moc3_param_ids(raw: bytes) -> set[str] | None:
     }
 
 
+def apply_vts_tracking(folder: Path, check: dict[str, Any]) -> None:
+    """Keep a broken VTS manifest from suppressing reports for other targets."""
+    try:
+        check["added_mappings"] = add_vts_tracking(folder)
+    except (ValueError, TypeError, KeyError, AttributeError, OSError) as exc:
+        check["ok"] = False
+        check["issues"].append(f"Cannot apply VTS tracking settings ({type(exc).__name__})")
+
+
 def add_vts_tracking(folder: Path) -> list[str]:
     """Extend one fresh PSD2Live export, preserving existing output assignments."""
     files = sorted(folder.rglob("*.vtube.json"))
@@ -1115,6 +1124,8 @@ def add_vts_tracking(folder: Path) -> list[str]:
     if json.loads(model.read_text(encoding="utf-8-sig"))["FileReferences"]["Moc"] != moc.name:
         return []
     ids = _extract_moc3_param_ids(moc.read_bytes()) or set()
+    if any(not isinstance(row, dict) or not isinstance(row.get("OutputLive2D"), str) for row in settings):
+        raise ValueError("Invalid ParameterSettings output")
     assigned = {row["OutputLive2D"] for row in settings}
     added = []
     for suffix in ("A", "I", "U", "E", "O", "RoundU", "RoundO", "Knee"):
@@ -2092,7 +2103,7 @@ def run_p2l_pipeline(
                     )
                     if (vts_check and vts_check["ok"] and export_results["vtube-studio"]["ok"]
                             and recipe and recipe.get("vts_tracking") is True):
-                        vts_check["added_mappings"] = add_vts_tracking(out_resolved / "export_vtube-studio")
+                        apply_vts_tracking(out_resolved / "export_vtube-studio", vts_check)
                     loss_summary = summarize_export_losses(export_results)
                     report = {
                         "name": name,
