@@ -42,7 +42,7 @@ Drag a slider to hold its value. Double-click it to release it, or choose **Rele
 
 To try your own movement, open **Controls**, select **Start camera** and look straight ahead. Choose **Center** to recalibrate. The demo loads a face tracker on demand and processes video on your device.
 
-E-chan’s reduced, single-outfit model is for the demo only. To test your own avatar, open the [Parameters panel](references/web-qa-and-video.md#parameter-sliders) in your exported WebGL preview.
+The demo uses a custom interface and a reduced, single-outfit E-chan model. **Lean** and **Start camera** are specific to this demo. To inspect your own model, set `web_ui` to include `"sliders": true` before export to enable [parameter sliders](references/web-qa-and-video.md#parameter-sliders). In the exported viewer, select **Parameters** on the bottom toolbar.
 
 ### Layer alignment
 

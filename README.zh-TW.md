@@ -44,7 +44,7 @@ pnpm dlx skills add shino369/live2d-from-image --skill live2d-from-image
 
 想讓模型跟著你動，可以開啟 **Controls**，選擇 **Start camera**，然後直視前方。選擇 **Center** 即可重新校正。示範頁面會在需要時載入臉部追蹤工具，並在你的裝置上處理影像。
 
-E-chan 的精簡版模型只保留一套服裝，僅供示範。若要測試自己的虛擬角色，請在匯出的 WebGL 預覽中開啟 [Parameters 面板](references/web-qa-and-video.md#parameter-sliders)。
+示範頁面使用專屬介面和只保留一套服裝的 E-chan 精簡版模型。**Lean** 和 **Start camera** 是示範頁面專屬的功能。若要檢查自己的模型，請在匯出前於 `web_ui` 中設定 `"sliders": true`，啟用[參數滑桿](references/web-qa-and-video.md#parameter-sliders)，再從匯出後的預覽器底部工具列選擇 **Parameters**。
 
 ### 圖層對齊
 

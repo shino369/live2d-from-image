@@ -44,7 +44,7 @@ pnpm dlx skills add shino369/live2d-from-image --skill live2d-from-image
 
 自分の動きに合わせてモデルを動かすには、**Controls** を開き、**Start camera** を選択して正面を向きます。**Center** を選択すると基準位置を再調整できます。デモでは必要なときにフェイストラッキング用のプログラムを読み込み、映像はお使いの端末上で処理します。
 
-衣装を 1 種類に絞ったエーちゃんの軽量モデルはデモ専用です。自分のアバターを試すには、書き出した WebGL プレビューで [Parameters パネル](references/web-qa-and-video.md#parameter-sliders)を開いてください。
+このデモでは、専用の UI と衣装を 1 種類に絞ったエーちゃんの軽量モデルを使っています。**Lean** と **Start camera** はデモ専用の機能です。自分のモデルを確認するには、書き出し前に `web_ui` で `"sliders": true` を指定して[パラメーターのスライダー](references/web-qa-and-video.md#parameter-sliders)を有効にします。書き出したビューアーの下部にあるツールバーで **Parameters** を選択してください。
 
 ### レイヤーの位置合わせ
 
