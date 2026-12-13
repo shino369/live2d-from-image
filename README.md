@@ -1,5 +1,7 @@
 # Live2D From Image
 
+**English** · [日本語](README.ja.md) · [繁體中文](README.zh-TW.md)
+
 An Agent Skill for turning character art into a rigged Live2D avatar. Start with a single illustration, separated PNGs or a layered PSD. Export a **Cubism 5 model** (`.moc3`), a **VTube Studio folder** and a **WebGL preview** with [PSD2Live](https://github.com/tsunehimatoi/psd2live).
 
 **[Try the live demo](https://shino369.github.io/live2d-from-image/)** · [Install the skill](#install-the-skill) · [Build a model](#take-one-path-through-the-pipeline) · [Download the video (MP4)](assets/showcase/live2d-from-image.mp4?raw=true)
