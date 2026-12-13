@@ -709,7 +709,7 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
   </div>
   <aside>
     <h1 title="{title}">{title}</h1>
-    <p>Move your pointer or drag to guide the gaze.</p>
+    <p id="gaze-hint">Move your pointer or drag to guide the gaze.</p>
     <nav class="tabs" aria-label="Preview panels">
       <button id="controls-btn" aria-controls="controls" aria-pressed="true">Controls</button>
       <button id="params-btn" aria-controls="params" class="panel-btn" aria-pressed="false" hidden>Parameters</button>
@@ -721,7 +721,7 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
       </section>
       <section>
         <h2><label for="clip">Motion</label></h2>
-        <select id="clip"><option value="">Follow pointer</option></select>
+        <select id="clip"><option value="">No motion clip</option></select>
       </section>
       <section><h2>Pose</h2><div id="toggles"></div></section>
       <section>
@@ -980,6 +980,7 @@ try {{
     document.getElementById("auto-motion").onchange = (e) => {{
       autoMotion = e.target.checked;
       player.behaviors(autoMotion ? 7 : 0);
+      document.getElementById("gaze-hint").hidden = !autoMotion;
     }};
     document.getElementById("physics-reset").onclick = () => player.resetSimulation();
     document.getElementById("params-copy").onclick = () => {{
