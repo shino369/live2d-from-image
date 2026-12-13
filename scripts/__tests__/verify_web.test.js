@@ -230,6 +230,12 @@ function makeEl(tag) {
 
 const VIEWER_IDS = [
   'stage',
+  'controls',
+  'controls-btn',
+  'background',
+  'studio',
+  'focus',
+  'zoom',
   'clip',
   'expression',
   'toggles',
@@ -893,6 +899,11 @@ export class P2LPlayer {
       btn.onclick();
       expect(byId.params.hidden).toBe(false);
       expect(btn.getAttribute('aria-pressed')).toBe('true');
+      expect(byId.controls.hidden).toBe(true);
+      byId['controls-btn'].onclick();
+      expect(byId.controls.hidden).toBe(false);
+      expect(btn.getAttribute('aria-pressed')).toBe('false');
+      btn.onclick();
       btn.onclick();
       expect(byId.params.hidden).toBe(true);
 
@@ -957,6 +968,11 @@ export class P2LPlayer {
       byId['params-copy'].onclick();
       expect(byId['params-json'].value).toBe('{"ParamAngleX":12}');
 
+      angle.ondblclick();
+      byId['params-copy'].onclick();
+      expect(byId['params-json'].value).toBe('{}');
+      angle.value = '9';
+      angle.oninput();
       byId['params-reset'].onclick();
       expect(angle.value).toBe('0');
       expect(angleOut.textContent).toBe('0.00');

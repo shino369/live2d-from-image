@@ -574,6 +574,93 @@ def _check_slider_config(sliders: Any) -> None:
         raise ValueError("web_ui.sliders.hide must be a list of parameter ids")
 
 
+VIEWER_STYLE = """
+* { box-sizing: border-box; }
+:root {
+  --ink: #271d46; --accent: #693cd3; --muted: #695f80;
+  --soft: #f3effd; --line: #e8e1f3;
+  font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink); accent-color: var(--accent);
+}
+body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+[hidden], #error:empty, #hit:empty, section:has(> #toggles:empty) { display: none !important; }
+header, .tabs, .params-bar, .line, .tools, .toggle-btn { display: flex; align-items: center; gap: 10px; }
+header { height: 64px; padding: 0 2.5vw; font-size: 21px; font-weight: 800; letter-spacing: -.045em; border-bottom: 1px solid var(--line); }
+header svg { color: var(--accent); width: 26px; }
+header small { margin-left: auto; font-weight: 600; letter-spacing: 0; font-size: 13px; color: var(--muted); }
+main { display: flex; flex: 1; min-height: 0; }
+#studio {
+  position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden;
+  background: radial-gradient(ellipse at 75% 18%, #ffdbef 0%, transparent 48%),
+    radial-gradient(ellipse at 6% 94%, #c6f4fa 0%, transparent 54%),
+    linear-gradient(145deg, #d8ceff, #f8ebff 50%, #ffdedb);
+}
+.backdrop { position: absolute; inset: 0; background: radial-gradient(#8261ab29 .85px, transparent 1px) center/21px 21px; }
+.backdrop svg { width: 100%; height: 100%; }
+#studio[data-bg]:not([data-bg=""]) .backdrop { display: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: calc(100% - 70px); touch-action: none; cursor: crosshair; }
+button, select, textarea, input { font: inherit; color: inherit; }
+button, select { cursor: pointer; border: 0; min-height: 38px; border-radius: 10px; }
+button { font-weight: 600; font-size: 13px; padding: 0 12px; color: var(--accent); background: var(--soft); }
+button:hover { background: #e8dfff; }
+:focus-visible { outline: 3px solid #845aed; outline-offset: 2px; }
+.tools { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: #fffcffed; padding: 5px; border-radius: 32px; gap: 3px; box-shadow: 0 5px 22px #513e711c; }
+.tools button, .tools select { border-radius: 24px; padding: 0 14px; font-size: 13px; font-weight: 650; }
+.tools select { background: var(--ink); color: white; }
+.tools button { background: transparent; color: var(--ink); white-space: nowrap; }
+.tools button:hover { background: var(--soft); }
+#hit, #error { position: absolute; top: 10px; left: 10px; right: 10px; padding: 10px; background: white; border-radius: 12px; font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
+#error { color: #a42e5c; }
+body:has(#focus[aria-pressed="true"]) :is(aside, header) { display: none; }
+aside { width: clamp(365px, 32vw, 444px); display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line); --pad: clamp(20px, 2vw, 32px); }
+h1 { margin: 22px var(--pad) 4px; font-size: 28px; letter-spacing: -.04em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: none; }
+p { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+aside > p { margin: 0 var(--pad) 8px; }
+.tabs { padding: 0 var(--pad); gap: 24px; border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border-radius: 0; padding: 12px 0; border-bottom: 3px solid transparent; font-size: 15px; color: var(--muted); }
+.tabs button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.scroll { padding: 0 var(--pad) 20px; overflow: auto; min-height: 0; }
+section { padding: 18px 0; border-bottom: 1px solid var(--line); }
+h2, legend { font-size: 16px; font-weight: 700; margin: 0 0 10px; padding: 0; }
+section select, textarea { background: #fcfaff; border: 1px solid #dcd5e7; padding: 10px 12px; width: 100%; min-width: 0; }
+.line { justify-content: space-between; font-size: 13px; }
+.line + .line { margin-top: 12px; }
+input { min-width: 0; margin: 0; vertical-align: middle; }
+input[type=range] { width: 100%; cursor: pointer; }
+input[type=checkbox] { width: 16px; height: 16px; }
+.toggle-btn { text-align: left; justify-content: space-between; padding: 4px 0; width: 100%; background: transparent; color: inherit; font-size: 14px; overflow-wrap: anywhere; }
+.toggle-btn:hover { background: var(--soft); }
+.toggle-btn::after { content: ""; width: 36px; height: 21px; flex: none; border-radius: 99px; background: radial-gradient(circle at 11px 50%, white 7px, transparent 8px), #c8c1d6; }
+.toggle-btn[aria-pressed="true"]::after { background: radial-gradient(circle at 25px 50%, white 7px, transparent 8px), var(--accent); }
+.params-bar { padding: 12px 0; justify-content: space-between; flex-wrap: wrap; font-size: 13px; }
+fieldset { padding: 0; border: 0; margin: 16px 0; min-width: 0; }
+.slider { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(66px, 1fr) 52px; align-items: center; gap: 8px; font-size: 13px; min-height: 34px; }
+.slider span { overflow-wrap: anywhere; }
+.slider:has(input[data-held]) span { color: var(--accent); font-weight: 700; }
+output { text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); overflow-wrap: anywhere; }
+textarea { border-radius: 10px; font: 12px monospace; resize: vertical; }
+@media (max-width: 780px) and (orientation: portrait) {
+  main { flex-direction: column; }
+  aside { width: 100%; height: 48%; border: 0; }
+  .slider { min-height: 42px; }
+}
+@media (max-height: 580px) and (orientation: landscape) {
+  aside { width: 45%; }
+  aside > p { display: none; }
+}
+@media (max-width: 780px), (max-height: 580px) {
+  header { height: 46px; font-size: 17px; padding: 0 14px; }
+  header small { display: none; }
+  aside { --pad: 16px; }
+  h1 { margin-top: 8px; font-size: 20px; }
+  .tabs button { padding: 5px 0; }
+  canvas { height: calc(100% - 54px); }
+  .tools { bottom: 7px; padding: 3px; }
+  .tools button, .tools select { min-height: 34px; padding: 0 9px; }
+}
+"""
+
+
 def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
     """Build export_web/index.html with independent ON/OFF prop/pose toggles.
 
@@ -596,53 +683,77 @@ def build_web_viewer_html(web_ui: Mapping[str, Any]) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>{title}</title>
-<style>
-  html, body {{ margin: 0; height: 100%; background: #f4f4f4; font: 14px system-ui, sans-serif; color: #222; }}
-  main {{ display: flex; flex-direction: column; height: 100%; }}
-  .stage-row {{ flex: 1; display: flex; min-height: 0; }}
-  canvas {{ flex: 1; width: 100%; min-width: 0; min-height: 0; touch-action: none; }}
-  #params {{ width: 320px; overflow-y: auto; padding: 8px 10px; border-left: 1px solid #ddd; background: #fafafa; }}
-  #params[hidden] {{ display: none; }}
-  .params-bar {{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }}
-  #params-json {{ width: 100%; box-sizing: border-box; font: 12px ui-monospace, monospace; }}
-  #params fieldset {{ border: 1px solid #ddd; border-radius: 6px; margin: 6px 0; padding: 4px 8px; }}
-  .slider {{ display: grid; grid-template-columns: 1fr 120px 44px; gap: 6px; align-items: center; font-size: 12px; }}
-  .slider span {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
-  nav {{ display: flex; gap: 10px 14px; align-items: center; padding: 8px 12px; flex-wrap: wrap; border-top: 1px solid #ddd; background: #fafafa; }}
-  .toggles {{ display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }}
-  .toggle-btn, .panel-btn {{ padding: 4px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fff; cursor: pointer; font: inherit; color: #222; }}
-  .toggle-btn[aria-pressed="true"], .panel-btn[aria-pressed="true"] {{ background: #2b4c7e; color: #fff; border-color: #2b4c7e; }}
-  .sep {{ width: 1px; height: 20px; background: #d0d0d0; }}
-  #error {{ color: #b00020; }}
-</style>
+<style>{VIEWER_STYLE}</style>
 </head>
 <body>
+<header>
+  <svg viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M14 0Q15 13 28 14Q15 15 14 28Q13 15 0 14Q13 13 14 0"/></svg>
+  Live2D From Image <small>WebGL preview</small>
+</header>
 <main>
-  <div class="stage-row">
-    <canvas id="stage"></canvas>
-    <aside id="params" hidden>
+  <div id="studio">
+    <div class="backdrop" aria-hidden="true"><svg viewBox="0 0 920 760" preserveAspectRatio="xMidYMid slice"><defs><path id="spark" d="M0-25Q3-3 21 0Q3 3 0 25Q-3 3-21 0Q-3-3 0-25Z"/></defs>
+<g fill="none" stroke="white" opacity=".85"><ellipse cx="456" cy="375" rx="462" ry="243" transform="rotate(-28 456 375)"/><ellipse cx="456" cy="375" rx="520" ry="278" transform="rotate(26 456 375)"/></g>
+<use href="#spark" transform="translate(202,185) rotate(-12) scale(.88)" fill="#a489ec"/><use href="#spark" transform="translate(166,209) scale(.45)" fill="#fff"/>
+<use href="#spark" transform="translate(712,472) rotate(18) scale(1.2)" fill="#f899bb"/><use href="#spark" transform="translate(758,441) scale(.53)" fill="#fff"/>
+<use href="#spark" transform="translate(688,140) rotate(8)" fill="#fff"/><use href="#spark" transform="translate(132,534) rotate(12) scale(1.15)" fill="#fff"/><use href="#spark" transform="translate(668,644) scale(.65)" fill="#9485de"/></svg></div>
+    <canvas id="stage" aria-label="Avatar preview"></canvas>
+    <div class="tools">
+      <select id="zoom" aria-label="Zoom">
+        <option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option>
+      </select>
+      <button id="focus" aria-pressed="false">Hide controls</button>
+    </div>
+    <span id="hit"></span>
+    <span id="error" role="alert"></span>
+  </div>
+  <aside>
+    <h1 title="{title}">{title}</h1>
+    <p>Move your pointer or drag to guide the gaze.</p>
+    <nav class="tabs" aria-label="Preview panels">
+      <button id="controls-btn" aria-controls="controls" aria-pressed="true">Controls</button>
+      <button id="params-btn" aria-controls="params" class="panel-btn" aria-pressed="false" hidden>Parameters</button>
+    </nav>
+    <div id="controls" class="scroll">
+      <section>
+        <h2><label for="expression">Expression</label></h2>
+        <select id="expression"><option value="">Default</option></select>
+      </section>
+      <section>
+        <h2><label for="clip">Motion</label></h2>
+        <select id="clip"><option value="">Follow pointer</option></select>
+      </section>
+      <section><h2>Pose</h2><div id="toggles"></div></section>
+      <section>
+        <h2><label for="mouth">Mouth opening</label></h2>
+        <input id="mouth" type="range" min="0" max="1" step="0.01" value="0">
+      </section>
+      <section>
+        <h2>Stage</h2>
+        <div class="line">
+          <select id="background" aria-label="Background">
+            <option value="">Stardust</option><option value="#f8efff">Lilac</option>
+            <option value="#ffffff">White</option><option value="#30233f">Night</option>
+            <option value="#00b140">Green screen</option>
+          </select>
+        </div>
+        <label class="line" id="advanced-label" hidden>Skin and cloth simulation <input id="advanced" type="checkbox"></label>
+      </section>
+    </div>
+    <div id="params" class="scroll" hidden>
       <div class="params-bar">
         <label><input id="auto-motion" type="checkbox" checked> Auto motion</label>
-        <button id="physics-reset" type="button" class="panel-btn">Physics reset</button>
-        <button id="params-reset" type="button" class="panel-btn">Reset</button>
-        <button id="params-copy" type="button" class="panel-btn">Copy JSON</button>
+        <button id="params-reset" class="panel-btn">Release all</button>
       </div>
-      <textarea id="params-json" rows="2" readonly placeholder="held sliders as JSON"></textarea>
+      <p>Drag a slider to hold its value. Double-click to release it.</p>
       <div id="params-groups"></div>
-    </aside>
-  </div>
-  <nav>
-    <button id="params-btn" type="button" class="panel-btn" aria-pressed="false" hidden>Parameters</button>
-    <label>Clip <select id="clip"><option value="">(none)</option></select></label>
-    <label>Expression <select id="expression"><option value="">(none)</option></select></label>
-    <span class="sep"></span>
-    <div id="toggles" class="toggles"></div>
-    <span class="sep"></span>
-    <label>Mouth <input id="mouth" type="range" min="0" max="1" step="0.01" value="0"></label>
-    <label id="advanced-label" hidden><input id="advanced" type="checkbox"> Advanced (live skin and cloth)</label>
-    <span id="hit"></span>
-    <span id="error"></span>
-  </nav>
+      <div class="params-bar">
+        <button id="physics-reset" class="panel-btn">Physics reset</button>
+        <button id="params-copy" class="panel-btn">Copy JSON</button>
+      </div>
+      <textarea id="params-json" rows="2" readonly aria-label="Held values as JSON" placeholder="Held values as JSON"></textarea>
+    </div>
+  </aside>
 </main>
 <script type="module">
 import {{ P2LPlayer }} from "./p2l.js";
@@ -651,6 +762,33 @@ const WEB_UI = {cfg_json};
 const canvas = document.getElementById("stage");
 try {{
   const player = await P2LPlayer.create(canvas, "p2l_runtime.wasm", "layout.p2lrt");
+  const studio = document.getElementById("studio");
+  document.getElementById("background").onchange = (e) => {{
+    studio.dataset.bg = e.target.value;
+    studio.style.background = e.target.value;
+  }};
+  const zoom = document.getElementById("zoom");
+  const frame = () => {{
+    // Keep the top edge of the artwork in view when zooming a tall model.
+    const scale = Math.min(canvas.clientWidth / player.width, canvas.clientHeight / player.height);
+    player.view.zoom = Number(zoom.value);
+    player.view.y = (player.view.zoom - 1) * player.height * scale / 2;
+  }};
+  if (player.view && player.width && player.height) {{
+    zoom.onchange = frame;
+    new ResizeObserver(frame).observe(canvas);
+  }} else {{
+    zoom.hidden = true;
+  }}
+  const focus = document.getElementById("focus");
+  focus.onclick = () => {{
+    const hide = focus.getAttribute("aria-pressed") !== "true";
+    focus.setAttribute("aria-pressed", String(hide));
+    focus.textContent = hide ? "Show controls" : "Hide controls";
+  }};
+  document.onkeydown = (e) => {{
+    if (e.key === "Escape" && focus.getAttribute("aria-pressed") === "true") focus.onclick();
+  }};
   const select = document.getElementById("clip");
   for (const id of player.clips) select.add(new Option(id, id));
   select.onchange = () => player.play(select.value || null);
@@ -699,6 +837,7 @@ try {{
     held.delete(pid);
     const el = sliderOf.get(pid);
     if (el) {{
+      delete el[0].dataset.held;
       el[0].value = String(value);
       el[1].textContent = value.toFixed(2);
     }}
@@ -765,6 +904,11 @@ try {{
     const ranges = player.parameterRanges().filter((r) => !hide.has(r.id));
     const groupsEl = document.getElementById("params-groups");
     const sliderEls = [];
+    const releaseSlider = (r) => {{
+      if (!held.has(r.id)) return;
+      release(r.id, r.default);
+      player.setParameter(r.id, r.default);
+    }};
     for (const name of new Set([...Object.keys(custom), ...PREFIXES, "Other"])) {{
       const inGroup = ranges.filter((r) => groupOf(r.id) === name);
       if (inGroup.length === 0) continue;
@@ -784,13 +928,17 @@ try {{
         input.step = "any";
         input.value = String(r.default);
         input.dataset.param = r.id;
+        input.setAttribute("aria-label", r.id);
         const out = document.createElement("output");
+        out.setAttribute("aria-live", "off");
         out.textContent = r.default.toFixed(2);
         input.oninput = () => {{
           const v = Number(input.value);
+          input.dataset.held = "";
           held.set(r.id, v);
           out.textContent = v.toFixed(2);
         }};
+        input.ondblclick = () => releaseSlider(r);
         row.appendChild(name);
         row.appendChild(input);
         row.appendChild(out);
@@ -815,17 +963,19 @@ try {{
     }};
     const panelBtn = document.getElementById("params-btn");
     const jsonEl = document.getElementById("params-json");
-    panelBtn.hidden = false;
-    panelBtn.onclick = () => {{
-      panel.hidden = !panel.hidden;
-      panelBtn.setAttribute("aria-pressed", panel.hidden ? "false" : "true");
+    const controls = document.getElementById("controls");
+    const controlsBtn = document.getElementById("controls-btn");
+    const showParameters = (show) => {{
+      panel.hidden = !show;
+      controls.hidden = show;
+      controlsBtn.setAttribute("aria-pressed", String(!show));
+      panelBtn.setAttribute("aria-pressed", String(show));
     }};
+    panelBtn.hidden = false;
+    panelBtn.onclick = () => showParameters(panel.hidden);
+    controlsBtn.onclick = () => showParameters(false);
     document.getElementById("params-reset").onclick = () => {{
-      held.clear();
-      for (const [input, out, r] of sliderEls) {{
-        input.value = String(r.default);
-        out.textContent = r.default.toFixed(2);
-      }}
+      for (const [, , r] of sliderEls) releaseSlider(r);
     }};
     document.getElementById("auto-motion").onchange = (e) => {{
       autoMotion = e.target.checked;

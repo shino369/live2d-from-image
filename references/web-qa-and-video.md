@@ -56,6 +56,8 @@ Include a `"web_ui"` section in `post_rig.json` (or run `live2d_pipeline.py patc
 
 ### Parameter sliders
 
+The exported viewer opens on **Controls**. Select expressions, motions and configured pose switches here. Choose a background, zoom in or use **Hide controls** for a larger stage. Press Escape or **Show controls** to return. On portrait phones the panel sits below the model. Existing exports keep their original interface until you re-export or run `patch-web` again.
+
 Add `"sliders": true` (or `{"groups": {...}, "hide": [...]}`) to `web_ui` for a **Parameters** side panel that works on every PSD2Live web export:
 
 ```json
@@ -63,7 +65,7 @@ Add `"sliders": true` (or `{"groups": {...}, "hide": [...]}`) to `web_ui` for a 
 ```
 
 - One slider per `player.parameterRanges()` entry (min, max, default), grouped by id prefix: Angle, Eye, Brow, Mouth, Body, Hair, then Other. `groups` maps a label to exact ids and comes first; `hide` drops ids.
-- A touched slider is held: `update(dt)` re-asserts it after the toggles. Clicking a toggle releases the held sliders on the parameters that click changes and moves them to the toggle's value, so the later write wins. **Reset** releases every held slider. While the panel is open, numbers and free sliders track evaluated parameters. A held thumb keeps its target while the number shows the actual result, including physics.
+- A touched slider is held: `update(dt)` re-asserts it after the toggles. Clicking a toggle releases the held sliders on the parameters that click changes and moves them to the toggle's value, so the later write wins. Double-click a slider to release it. **Release all** clears every hold. While the panel is open, numbers and free sliders track evaluated parameters. A held thumb keeps its target while the number shows the actual result, including physics.
 - **Auto motion** switches blink, breathing, and gaze (`player.behaviors(7)` / `0`). The runtime applies behaviors on top of `setParameter`, so untick it to pose angles and eyes.
 - **Physics reset** calls `resetSimulation()`. **Copy JSON** writes the held values as `{"ParamX": v}` into the panel (and the clipboard), ready for `expressions.json` entries or `extra_poses.json`.
 - The viewer sets `globalThis.p2lPlayer` for QA scripts.
