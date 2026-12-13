@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6efff">
+<title>E-chan · Live2D From Image</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css">
+<script type="module" src="viewer.js"></script>
+</head>
+<body>
+<header>
+<a class="brand" href="https://github.com/shino369/live2d-from-image">
+<svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><path fill="#bfa7ff" d="m20 3 5 11 12 2-9 8 2 12-10-6-11 6 3-12-9-8 12-2Z"/><path fill="#ffe49d" d="M20 3 20 21 3 16 15 14Z"/><path fill="#ffb0cd" d="m20 3 5 11 12 2-17 5"/><path fill="#87ece1" d="m3 16 17 5-11 15 3-12"/><path fill="none" stroke="#372350" stroke-linejoin="round" stroke-width="3" d="m20 3 5 11 12 2-9 8 2 12-10-6-11 6 3-12-9-8 12-2Z"/></svg>
+Live2D From Image</a>
+<a class="source" href="https://github.com/shino369/live2d-from-image"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.57.11.79-.25.79-.55v-2.22c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.09 1.76 1.19 1.76 1.19 1.02 1.75 2.69 1.24 3.35.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.46-2.28 1.19-3.08-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.16 1.17a11 11 0 0 1 5.75 0c2.19-1.48 3.15-1.17 3.15-1.17.63 1.58.23 2.75.12 3.04.74.8 1.18 1.82 1.18 3.08 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.23c0 .3.21.66.8.55A11.5 11.5 0 0 0 12 .8Z"/></svg>GitHub <span>↗</span></a>
+</header>
+<main>
+<section class="studio" aria-label="E-chan preview">
+<div class="backdrop" aria-hidden="true"><svg viewBox="0 0 920 760" preserveAspectRatio="xMidYMid slice"><defs><path id="spark" d="M0-25Q3-3 21 0Q3 3 0 25Q-3 3-21 0Q-3-3 0-25Z"/></defs>
+<g fill="none" stroke="white" opacity=".85"><ellipse cx="456" cy="375" rx="462" ry="243" transform="rotate(-28 456 375)"/><ellipse cx="456" cy="375" rx="520" ry="278" transform="rotate(26 456 375)"/></g>
+<use href="#spark" transform="translate(202,185) rotate(-12) scale(.88)" fill="#a489ec"/><use href="#spark" transform="translate(166,209) scale(.45)" fill="#fff"/>
+<use href="#spark" transform="translate(712,472) rotate(18) scale(1.2)" fill="#f899bb"/><use href="#spark" transform="translate(758,441) scale(.53)" fill="#fff"/>
+<use href="#spark" transform="translate(688,140) rotate(8)" fill="#fff"/><use href="#spark" transform="translate(132,534) rotate(12) scale(1.15)" fill="#fff"/><use href="#spark" transform="translate(668,644) scale(.65)" fill="#9485de"/></svg></div>
+<canvas id="stage" aria-label="E-chan. Move the pointer or drag to turn her head."></canvas>
+<div id="loading" role="status">Loading E-chan…</div>
+<div class="camera" aria-label="Camera framing" role="group"><button data-shot="face">Face</button><button data-shot="bust" aria-pressed="true">Portrait</button><button data-shot="full">Full body</button></div>
+<button id="focus" aria-label="Hide controls" title="Hide controls"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+</section>
+<aside>
+<div class="top"><h1>E-chan</h1><button id="reset" title="Reset all controls"><span>↺</span> Reset</button></div>
+<p class="hint">Move your pointer over E-chan to guide her gaze.</p>
+<div class="tabs"><button id="controls-btn" aria-pressed="true">Controls</button><button id="params-btn" aria-pressed="false" hidden>Parameters</button></div>
+<div id="controls" class="scroll">
+<section><h2>Expression</h2><div id="expressions"></div></section>
+<section><h2>Motion</h2><div class="line"><select id="clip" aria-label="Motion"><option value="">Follow pointer</option></select><button id="replay" title="Replay motion" aria-label="Replay motion">↻</button></div></section>
+<section><h2>Pose</h2><div id="toggles"></div></section>
+<section><h2>Face</h2>
+<label class="range">Blush<input type="range" min="0" max="1" step=".01" value=".76" id="blush"></label>
+<label class="range">Mouth<input id="mouth" type="range" min="0" max="1" step=".01" value="0"></label>
+<div class="line"><div id="vowels"></div><button id="talk" aria-pressed="false" title="Animate the mouth without audio">Lip sync</button></div>
+</section>
+<section><h2>Stage</h2><div class="line"><select id="bg" aria-label="Background"><option value="">Stardust</option><option value="#f8efff">Lilac</option><option value="#fff">White</option><option value="#30233f">Night</option><option value="#00b140">Green screen</option></select>
+<label><input id="body-follow" type="checkbox" checked> Body follow</label></div></section>
+</div>
+<div id="params" class="scroll" hidden>
+<div class="params-bar"><label><input id="auto-motion" type="checkbox" checked> Auto motion</label><button id="params-reset">Release all</button></div>
+<p>Drag a slider to hold its value. Double-click to release it.</p>
+<div id="params-groups"></div>
+<button id="physics-reset">Reset physics</button>
+</div>
+<div hidden><button id="params-copy"></button><textarea id="params-json"></textarea><div id="brand"></div>
+<select id="frame"><option value="face">Face</option><option selected value="bust">Portrait</option><option value="full">Full body</option></select>
+<select id="expression"><option value="">Default</option></select>
+<button id="sweep"></button><label id="advanced-label"><input id="advanced" type="checkbox"></label>
+<button id="mic"></button><span id="mic-status"></span><span id="hit"></span></div>
+<span id="error" role="alert"></span>
+<footer>Demo only · <a href="NOTICE.txt" target="_blank" rel="noopener">Model rights &amp; credits</a></footer>
+</aside></main></body></html>
