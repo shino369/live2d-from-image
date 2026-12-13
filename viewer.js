@@ -1271,6 +1271,41 @@ function kneeFromPose(pitch,bodyPitch) {
   const centre=()=>{const a=player.meshVertices(foot);let x=0,y=0;for(let j=0;j<a.length;j+=2){x+=a[j];y+=a[j+1]}return [x*2/a.length,y*2/a.length]};
   const origin=centre();
 
+  // Unpack MediaPipe's column-major rotation. In selfie view a nod and
+  // a turn toward the image's right map to negative model Y and X.
+  function readRotation(detection,f,w,h,dx,dy){
+    const m=detection.facialTransformationMatrixes?.[0]?.data
+    const deg=180/Math.PI
+    const pose={}
+    if(m?.length===16&&[m[0],m[1],m[2],m[6],m[10]].every(Number.isFinite)&&
+       Math.hypot(m[6],m[10])>.25){
+      pose.matrix={pitch:Math.atan2(-m[6],m[10])*deg,
+        yaw:Math.atan2(m[2],Math.hypot(m[0],m[1]))*deg}
+    }
+    // Use the forehead and nose base (not the moving jaw) if the
+    // detector returns landmarks alone. Unroll before projecting.
+    const span=Math.hypot(dx,dy)
+    const vertical=((f[2].y-f[10].y)*h*dx-(f[2].x-f[10].x)*w*dy)/span
+    const depth=(f[10].z-f[2].z)*w
+    const across=(f[33].z-f[263].z)*w
+    if(vertical>span*.2&&Number.isFinite(depth)&&Number.isFinite(across)){
+      pose.depth={pitch:Math.atan2(depth,vertical)*deg,yaw:Math.atan2(across,span)*deg}
+    }
+    return pose
+  }
+  function turnFromCamera(now,base){
+    // Subtract only like-for-like signals. The depth estimate has a
+    // different neutral offset from the fitted rotation matrix.
+    for(const key of ['matrix','depth']){
+      const a=now.rotation[key],b=base.rotation[key]
+      if(a&&b)return {
+        X:limit(dead(a.yaw-b.yaw,1.4)*1.08,30),
+        Y:limit(dead(a.pitch-b.pitch,1.5)*1.15,24)
+      }
+    }
+    return {X:limit(dead(now.yaw-base.yaw,.025)*93,30),
+      Y:limit(dead(now.pitch-base.pitch,.01)*270,24)}
+  }
   // Normalize distances by eye width in pixels, using the head's own axes.
   // The unmirrored camera's image-left eye maps to E-chan's screen-right eye (L).
   const sat = x => Math.min(1,Math.max(0,x))
@@ -1428,7 +1463,7 @@ function kneeFromPose(pitch,bodyPitch) {
     return FaceLandmarker.createFromOptions({
       wasmLoaderPath:new URL('./loader.js',location.href).href,
       wasmBinaryPath:new URL('./vision.wasm',location.href).href
-    },{baseOptions:{modelAssetBuffer:new Uint8Array(await response.arrayBuffer()),delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true})
+    },{baseOptions:{modelAssetBuffer:new Uint8Array(await response.arrayBuffer()),delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true})
   }
   function failCamera(e){
     stopFollow()
@@ -1472,15 +1507,14 @@ function kneeFromPose(pitch,bodyPitch) {
         if(l2>400){
           const cx=(b.x+a.x)*.5,cy=(b.y+a.y)*.5
           const nx=(n.x-cx)*w,ny=(n.y-cy)*h
-          latest={x:cx,roll:-Math.atan2(dy,dx)*180/Math.PI,yaw:-(nx*dx+ny*dy)/l2,pitch:(nx*dy-ny*dx)/l2}
+          latest={x:cx,roll:-Math.atan2(dy,dx)*180/Math.PI,rotation:readRotation(detection,f,w,h,dx,dy),yaw:-(nx*dx+ny*dy)/l2,pitch:(nx*dy-ny*dx)/l2}
           latest.face=readFace(f,detection.faceBlendshapes?.[0],w,h)
           baseline??={...latest}
           aimFace=calibratedFace(latest.face,baseline)
           const roll=dead(latest.roll-baseline.roll,1.1)
           const shift=dead(baseline.x-latest.x,.016)
           targetPose={
-            X:limit(dead(latest.yaw-baseline.yaw,.025)*93,30),
-            Y:limit(dead(latest.pitch-baseline.pitch,.04)*78,24),
+            ...turnFromCamera(latest,baseline),
             Z:limit(roll*.61,16),
             lean:limit(roll*.41+shift*39,10)
           }
