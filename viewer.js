@@ -909,7 +909,7 @@ try {
   for (const id of player.expressions) {
     if (!hideInExpr.has(id)) expression.add(new Option(id, id));
   }
-  expression.onchange = () => player.expression(expression.value || null);
+  expression.onchange = () => {if(mode!=='camera')player.expression(expression.value || null)};
 
   const togglesEl = document.getElementById("toggles");
   const buttons = [];
@@ -1068,7 +1068,7 @@ try {
     };
     document.getElementById("auto-motion").onchange = (e) => {
       autoMotion = e.target.checked;
-      player.behaviors(autoMotion ? 5 : 0);
+      player.behaviors(mode==='camera'?0:autoMotion ? 5 : 0);
     };
     document.getElementById("physics-reset").onclick = () => player.resetSimulation();
 
@@ -1257,7 +1257,7 @@ try {
   const tint=$('blush');
   tint.oninput=()=>{held.delete('ParamBlush');release('ParamBlush',Number(tint.value))};
 
-  expression.value='smug';expression.onchange();
+  expression.value='smug';player.expression('smug');
   // AngleY is negative below the horizon. The lagged torso limits how far
 // the knees follow a quick glance. Both must be down to sustain a bend.
 function kneeFromPose(pitch,bodyPitch) {
@@ -1270,6 +1270,116 @@ function kneeFromPose(pitch,bodyPitch) {
   const foot=player.meshIds.indexOf('ArtMeshFootwear2');
   const centre=()=>{const a=player.meshVertices(foot);let x=0,y=0;for(let j=0;j<a.length;j+=2){x+=a[j];y+=a[j+1]}return [x*2/a.length,y*2/a.length]};
   const origin=centre();
+
+  // Normalize distances by eye width in pixels, using the head's own axes.
+  // The unmirrored camera's image-left eye maps to E-chan's screen-right eye (L).
+  const sat = x => Math.min(1,Math.max(0,x))
+  const ramp = (v,lo,hi) => sat((v-lo)/(hi-lo))
+  const zone = (v,z) => Math.abs(v)<=z ? 0 : v-Math.sign(v)*z
+  function readFace(f,blend,w,h){
+    const d=(a,b)=>Math.hypot((f[a].x-f[b].x)*w,(f[a].y-f[b].y)*h)
+    const span=Math.max(1,d(33,263))
+    const ux=(f[263].x-f[33].x)*w/span,uy=(f[263].y-f[33].y)*h/span
+    const score=Object.fromEntries((blend?.categories||[]).map(c=>[c.categoryName,c.score]))
+    function eye(a,b,top,bottom,pupil,inner,outer){
+      const width=Math.max(d(a,b),.18*span)
+      const x=(i,j)=>((f[i].x-f[j].x)*w*ux+(f[i].y-f[j].y)*h*uy)/width
+      const y=(i,j)=>((f[i].y-f[j].y)*h*ux-(f[i].x-f[j].x)*w*uy)/width
+      const brow=i=>(y(a,i)+y(b,i))/2
+      return {gap:y(bottom,top),x:f[pupil]?(x(pupil,a)+x(pupil,b))/2:0,
+        y:f[pupil]?(y(pupil,top)+y(pupil,bottom))/2:0,
+        height:(brow(inner)+brow(outer))/2,slope:brow(inner)-brow(outer)}
+    }
+    return {L:eye(33,133,159,145,468,107,70),R:eye(362,263,386,374,473,336,300),
+      gap:d(13,14)/span,width:d(61,291)/span,score}
+  }
+  // A blink during startup or Center is not a usable iris reference.
+  // Keep pose and mouth calibration independent of the eyes.
+  function openEyes(face){
+    const {L,R,score}=face
+    if(Math.min(L.gap,R.gap)<.12 ||
+       Math.max(score.eyeBlinkLeft||0,score.eyeBlinkRight||0)>.5)return null
+    return face
+  }
+  function calibratedFace(face,base){
+    base.eyes??=openEyes(face)
+    const eyes=base.eyes||face
+    return solveFace(face,{...base.face,L:eyes.L,R:eyes.R,score:{...base.face.score,
+      eyeBlinkLeft:eyes.score.eyeBlinkLeft,eyeBlinkRight:eyes.score.eyeBlinkRight}})
+  }
+  function solveFace(a,b){
+    const clamp=v=>Math.max(-1,Math.min(1,v))
+    const delta=(k,max=.5)=>(a.score[k]||0)-Math.min(max,b.score[k]||0)
+    const mean=(k,max)=>.5*(delta(k+'Left',max)+delta(k+'Right',max))
+    const smile=ramp(mean('mouthSmile',.32),.045,.78)
+    function lid(side,other){
+      const ratio=a[side].gap/Math.max(.125,b[side].gap)
+      // Reject false closures on the open side of a wink.
+      const blink=ramp(delta('eyeBlink'+other,.23),.08,.62)*(1-ramp(ratio,.68,.94))
+      const closed=Math.max(blink,1-ramp(ratio,.35,.92))
+      return closed>.9?0:1-closed+Math.min(.21,Math.max(0,ratio-1.1)*.57)
+    }
+    const L=lid('L','Right'),R=lid('R','Left')
+    const gaze=(k,mute,gain)=>{
+      const l=L>.52?L:0,r=R>.52?R:0
+      if(!l&&!r)return 0
+      const shift=((b.L[k]-a.L[k])*l+(b.R[k]-a.R[k])*r)/(l+r)
+      return clamp(zone(shift,mute)*gain)
+    }
+    const brow=s=>clamp(zone(a[s].height-b[s].height,.025)*2.1)
+    const tilt=s=>clamp(zone(a[s].slope-b[s].slope,.033)*2.3)
+    const gap=Math.max(0,a.gap-Math.min(.024,b.gap))
+    const jaw=delta('jawOpen',.09)
+    const round=Math.max(ramp(delta('mouthPucker',.22),.16,.75),
+      ramp(delta('mouthFunnel',.18),.14,.64),ramp(b.width-a.width,.042,.108))
+    const wide=Math.max(ramp(a.width-b.width,.022,.113),ramp(mean('mouthStretch'),.055,.37),smile*.86)
+    const aperture=Math.max(ramp(gap,.009,.173),ramp(jaw,.06,.6))
+    const speak=ramp(gap,.005,.031)
+    const big=ramp(aperture,.34,.74),spread=ramp(aperture,.22,.58)
+    const weights={a:(1-round)*(1-wide),i:(1-round)*wide*(1-spread),
+      u:round*(1-big),e:(1-round)*wide*spread,o:round*big}
+    const open=speak*Math.min(1,aperture*(1-.16*round)+.16*round)
+    return {L,R,x:gaze('x',.015,7.6),y:gaze('y',.015,16),bL:brow('L'),bR:brow('R'),
+      aL:tilt('L'),aR:tilt('R'),smile,open,weights}
+  }
+
+  const cameraLooks={"smug":{"EyeLOpen":0.8,"EyeROpen":0.8,"EyeExpr":0,"BrowLAngle":-0.35,"BrowRAngle":-0.35,"EarTilt":0.25,"Cheek":0.25,"MouthForm":1},"smile":{"MouthForm":1,"EyeLOpen":1.13,"EyeROpen":1.13,"BrowLY":0.3,"BrowRY":0.3,"BrowLAngle":0.2,"BrowRAngle":0.2,"Cheek":0.5,"EarTilt":0.35},"shy":{"Cheek":1,"MouthForm":0.4,"EyeBallY":-0.4,"BrowLAngle":0.5,"BrowRAngle":0.5,"EarTilt":-0.7},"angry":{"EyeTilt":1,"BrowLY":-0.7,"BrowRY":-0.7,"BrowLAngle":-0.9,"BrowRAngle":-0.9,"EarTilt":-0.55,"MouthForm":-0.55,"MouthShrug":0.22},"surprised":{"BrowLY":0.9,"BrowRY":0.9,"EarTilt":1,"MouthRestO":1},"teasing":{"EyeExpr":1,"EarTilt":0.45,"Cheek":0.3,"MouthForm":1,"BrowLY":0.52,"BrowLAngle":0.71,"BrowRY":0.34,"BrowRAngle":0.71},"sleepy":{"EyeLOpen":0.64,"EyeROpen":0.64,"BrowLY":-0.45,"BrowRY":-0.45,"EarTilt":-0.55,"MouthPuckerWiden":-0.25},"flustered":{"EyeExpr":2,"EarTilt":-0.95,"BrowLY":0.16,"BrowLAngle":0.94,"BrowRY":0.16,"BrowRAngle":0.94,"MouthRestO":1,"MouthForm":0},"sad":{"EyeTilt":-1,"BrowLY":-0.45,"BrowRY":-0.45,"BrowLAngle":0.85,"BrowRAngle":0.85,"EarTilt":-0.85,"MouthForm":-0.35,"MouthPuckerWiden":-0.25}}
+
+  const restFace={L:1,R:1,x:0,y:0,bL:0,bR:0,aL:0,aR:0,smile:0,open:0,weights:{}}
+  let aimFace=restFace
+  const currentFace={...restFace}
+  const faceParams=new Set(['EyeLOpen','EyeROpen','EyeBallX','EyeBallY','BrowLY','BrowRY',
+    'BrowLAngle','BrowRAngle','MouthCornerL','MouthCornerR','MouthForm','Cheek',
+    ...Object.values(cameraLooks).flatMap(values=>Object.keys(values))])
+  function endFace(){
+    aimFace=restFace
+    Object.assign(currentFace,restFace)
+    for(const key of faceParams)player.setParameter('Param'+key,/^Eye[LR]Open$/.test(key)?1:0)
+    player.expression(expression.value||null)
+  }
+  function driveFace(dt){
+    const q=currentFace
+    for(const k of Object.keys(restFace)){
+      if(k==='weights')continue
+      const eye=(k==='L'||k==='R')
+      const tau=eye ? (aimFace[k]<q[k] ? .013 : .039) : (k==='x'||k==='y' ? .055 : .071)
+      q[k]+=(aimFace[k]-q[k])*(1-Math.exp(-dt/tau))
+    }
+    // Preserve each preset's neutral shape while layering the tracked deltas.
+    const v={...cameraLooks[expression.value]}
+    for(const side of ['L','R']){
+      const eye='Eye'+side+'Open',brow='Brow'+side
+      v[eye]=(v[eye]??1)*(q[side]<.065?0:q[side])
+      v[brow+'Y']=limit((v[brow+'Y']||0)+q['b'+side]*.78,1)
+      v[brow+'Angle']=limit((v[brow+'Angle']||0)+q['a'+side]*.65,1)
+      v['MouthCorner'+side]=.55*q.smile
+    }
+    v.EyeBallX=q.x;v.EyeBallY=limit(q.y+(v.EyeBallY||0),1)
+    v.MouthForm=(v.MouthForm||0)+(1-(v.MouthForm||0))*q.smile
+    v.Cheek=sat((v.Cheek||0)+q.smile*.32)
+    for(const key of faceParams)player.setParameter('Param'+key,v[key]??0)
+  }
+
   const tracking=$('tracking'),cam=$('camera'),center=$('center')
   const video=document.createElement('video')
   video.muted=true;video.playsInline=true
@@ -1287,6 +1397,7 @@ function kneeFromPose(pitch,bodyPitch) {
   const dead=(v,t)=>Math.sign(v)*Math.max(0,Math.abs(v)-t)
   function stopFollow(){
     if(!mode)return
+    if(mode==='camera')endFace()
     mode='';token++;$('stop-camera').hidden=true;select.options[0].text='Follow pointer'
     stream?.getTracks().forEach(t=>t.stop());stream=null
     video.pause();video.srcObject=null
@@ -1294,7 +1405,7 @@ function kneeFromPose(pitch,bodyPitch) {
     latest=baseline=null;lastGood=-Infinity;lastFrame=-1;lastDetection=-1
     targetPose={X:0,Y:0,Z:0,lean:0};pose={...targetPose}
     pressed('camera',false);pressed('lean-test',false)
-    cam.textContent='Start camera';status('off','Camera tracking runs on your device.')
+    cam.textContent='Start camera';status('off','Head, eyes and mouth · on-device tracking')
     resetPose();player.lookAt(0,0)
   }
   function beginFollow(next){
@@ -1317,7 +1428,7 @@ function kneeFromPose(pitch,bodyPitch) {
     return FaceLandmarker.createFromOptions({
       wasmLoaderPath:new URL('./loader.js',location.href).href,
       wasmBinaryPath:new URL('./vision.wasm',location.href).href
-    },{baseOptions:{modelAssetBuffer:new Uint8Array(await response.arrayBuffer()),delegate:'CPU'},runningMode:'VIDEO',numFaces:1})
+    },{baseOptions:{modelAssetBuffer:new Uint8Array(await response.arrayBuffer()),delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true})
   }
   function failCamera(e){
     stopFollow()
@@ -1327,6 +1438,7 @@ function kneeFromPose(pitch,bodyPitch) {
   cam.onclick=async()=>{
     if(mode==='camera'){stopFollow();return}
     const version=beginFollow('camera')
+    player.expression(null);demo(false);$('mouth').value=0
     pressed('camera',true);cam.textContent='Stop camera';status('loading','Starting on-device tracking…')
     try{
       const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false})
@@ -1345,14 +1457,15 @@ function kneeFromPose(pitch,bodyPitch) {
   new IntersectionObserver(([entry])=>{
     $('stop-camera').classList.toggle('inline-visible',entry.intersectionRatio>.95)
   },{threshold:.95}).observe(cam)
-  center.onclick=()=>{if(latest){baseline=latest;targetPose={X:0,Y:0,Z:0,lean:0}}}
+  center.onclick=()=>{if(latest){baseline={...latest,eyes:openEyes(latest.face)};aimFace=restFace;targetPose={X:0,Y:0,Z:0,lean:0}}}
   addEventListener('pagehide',stopFollow)
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='camera')stopFollow()})
   function cameraStep(now){
     if(!tracker)return
     if(video.readyState>=2&&now-lastDetection>38&&video.currentTime!==lastFrame){
       lastFrame=video.currentTime;lastDetection=now
-      const f=tracker.detectForVideo(video,now).faceLandmarks[0]
+      const detection=tracker.detectForVideo(video,now)
+      const f=detection.faceLandmarks[0]
       if(f){
         const a=f[33],b=f[263],n=f[1],w=video.videoWidth,h=video.videoHeight
         const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,l2=dx*dx+dy*dy
@@ -1360,7 +1473,9 @@ function kneeFromPose(pitch,bodyPitch) {
           const cx=(b.x+a.x)*.5,cy=(b.y+a.y)*.5
           const nx=(n.x-cx)*w,ny=(n.y-cy)*h
           latest={x:cx,roll:-Math.atan2(dy,dx)*180/Math.PI,yaw:-(nx*dx+ny*dy)/l2,pitch:(nx*dy-ny*dx)/l2}
-          baseline??=latest
+          latest.face=readFace(f,detection.faceBlendshapes?.[0],w,h)
+          baseline??={...latest}
+          aimFace=calibratedFace(latest.face,baseline)
           const roll=dead(latest.roll-baseline.roll,1.1)
           const shift=dead(baseline.x-latest.x,.016)
           targetPose={
@@ -1369,13 +1484,13 @@ function kneeFromPose(pitch,bodyPitch) {
             Z:limit(roll*.61,16),
             lean:limit(roll*.41+shift*39,10)
           }
-          lastGood=now;status('active','Tracking on device. Use Center to recalibrate.')
+          lastGood=now;status('active','Tracking eyes, mouth and pose. Center with a relaxed face.')
         }
       }
     }
     if(now-lastGood>380){
       targetPose={X:0,Y:0,Z:0,lean:0}
-      latest=null;status('waiting','Looking for a face…')
+      aimFace=restFace;latest=null;status('waiting','Looking for a face…')
     }
   }
   function stepFollow(dt){
@@ -1399,16 +1514,18 @@ function kneeFromPose(pitch,bodyPitch) {
     applyParams();
     if(held.has("ParamBlush"))tint.value=held.get("ParamBlush");
     player.setParameter('ParamBlush',Number(tint.value));
+    stepFollow(dt);
     let level=Number($('mouth').value),weights={};
     if(vowel){level=VOWEL_OPEN[vowel];weights[vowel]=1}
     else if(mic){const r=mic.read();level=r.vol;weights=r.w;$('mic-status').textContent=r.top.toUpperCase()}
     else if(talk){const r=babble(dt);level=r.open;if(r.vowel)weights[r.vowel]=1}
+    else if(mode==='camera'&&level===0){level=aimFace.open;weights=aimFace.weights}
     const k=1-Math.exp(-dt/.043);
     open+=(level-open)*k;
     const tongue=activeState.get('tongue_out')||held.get('ParamTongue')>=.5;
     player.setParameter('ParamMouthOpenY',tongue?0:open);
     player.setParameter('ParamMouthPressLipOpen',tongue?-1:0);
-    stepFollow(dt);
+
     const vals=player.parameterValues(),ko=1-Math.exp(-dt/BODY_LAG);
     for(const axis of 'XYZ'){
       const target=$('body-follow').checked?(mode&&axis==='Z'&&!held.has('ParamAngleZ')?pose.lean:vals[iAng[axis]]*BODY_SHARE[axis]):0;
@@ -1429,6 +1546,7 @@ function kneeFromPose(pitch,bodyPitch) {
     const pitch=held.get('ParamAngleY')??vals[iAng.Y];
     const torso=held.get('ParamBodyAngleY')??body.Y;
     player.setParameter('ParamKnee',$('body-follow').checked?kneeFromPose(pitch,torso):0);
+    if(mode==='camera')driveFace(dt);
     for(const [id,v] of held)player.setParameter(id,v);
     // The fitted lip fades with vowel weight. Release the vowel as the
     // shared opening closes, even if a mic or held key is still active.
@@ -1444,7 +1562,7 @@ function kneeFromPose(pitch,bodyPitch) {
       }
     }
     if(tongue)player.setParameter('ParamMouthPressLipOpen',-1);
-    player.behaviors(autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (mode||sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
+    player.behaviors(mode==='camera'?0:autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (mode||sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
     origUpdate(dt);
     if($('frame').value==='full'){
       fit();
