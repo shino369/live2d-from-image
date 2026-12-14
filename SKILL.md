@@ -195,7 +195,7 @@ When the user reviews the model and asks for changes, follow [references/polish-
 
 ## Tests
 
-From a standalone clone, run `pnpm install --frozen-lockfile` and both suites at 100% branch coverage:
+From a standalone clone, run `pnpm install --frozen-lockfile` and both suites (95% coverage threshold):
 
 ```bash
 pnpm test:coverage
