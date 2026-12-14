@@ -1,8 +1,4 @@
-#!/usr/bin/env -S uv run --no-config --script
-# /// script
-# requires-python = ">=3.12"
-# dependencies = ["pillow==13.0.0"]
-# ///
+#!/usr/bin/env -S uv run --quiet --isolated --no-project --no-config --no-build --exclude-newer P7D --python 3.12 --with pillow==13.0.0 python -I -B -X utf8
 """Run one Studio NB3 split or repair with the active gcloud account."""
 import base64
 import http.client
@@ -47,6 +43,11 @@ def request(directory, job):
     else:
         raise ValueError("Expected a split or repair request")
 
+    targets = files+[png(directory, "raw_"+path.name) for path in files]
+    require(len(set(targets))==len(targets), "Duplicate output filename")
+    require(all(path.name not in inputs for path in targets), "Output overlaps an input")
+    require(not any(path.exists() for path in targets), "Output already exists")
+
     blocks = []
     size = None
     for name in inputs:
@@ -74,9 +75,9 @@ def access_token(project):
     try:
         token = subprocess.run(
             ["gcloud", "auth", "print-access-token", f"--project={project}", "--quiet"],
-            check=True, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            check=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60,
         ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError, UnicodeError):
+    except (OSError, subprocess.SubprocessError, UnicodeError):
         raise RuntimeError("Check the gcloud installation and run gcloud auth login") from None
     require(token and token.isascii() and token.isprintable(), "Invalid gcloud access token")
     return token
@@ -98,8 +99,8 @@ def generate(project, payload):
         raise RuntimeError("Vertex AI request failed") from None
     finally:
         conn.close()
-    return [part["data"] for step in result["steps"] if step["type"]=="model_output"
-            for part in step["content"] if part["type"]=="image"]
+    return [part["data"] for step in result.get("steps",[]) if step.get("type")=="model_output"
+            for part in step.get("content",[]) if part.get("type")=="image"]
 
 
 def main(path):
@@ -115,7 +116,8 @@ def main(path):
             layer = image.convert("RGBA")
             low, high = layer.getchannel("A").getextrema()
             require(low<255 and high>0, "Opaque or empty layer")
-            layer.resize(size,Image.Resampling.LANCZOS).save(filename)
+            with filename.open("xb") as output:
+                layer.resize(size,Image.Resampling.LANCZOS).save(output,format="PNG")
 
 
 if __name__ == "__main__":

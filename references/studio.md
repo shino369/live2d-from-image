@@ -39,6 +39,8 @@ pnpm studio build work/source/parts.json work/demo --plan examples/studio.json -
 
 ## NB3 jobs and local replay
 
+To run split and repair jobs with the active gcloud account, see the [Vertex AI adapter](../examples/vertex-ai/README.md).
+
 Copy [nb3.json](../examples/nb3.json) beside the source. Its three layers are a hair study. Make separate passes for other parts. Each job can request up to six named outputs. Include a `file` on any layer you already have. Supply the approved full-canvas PNG for each `repair.file` to replay a completion too. Use opaque grayscale masks where white selects the completion and black preserves the existing art. Compare registered results with [the illustrated guide](nano-banana-workflow.md).
 
 ```sh
