@@ -75,6 +75,8 @@ pnpm studio build front.png work/first --through /path/to/see-through --python /
 | レイヤー付きの PSD またはレイアウト | [リギングを行い](references/psd2live-mcp.md)、[短い ID を使った物理演算の設定例](examples/post_rig.json)をモデルに合わせて調整します。                                                              |
 | 書き出し済みのモデル                | [顔の向きを変えたときの動きを測定し](references/standalone.md#measure-a-turn)、[結果を診断します](references/motion-diagnostics.md)。                                                               |
 
+すでにレイヤー付きの PSD が手元にあり、PSD2Live や Cubism を入れずにブラウザーだけで手早く動きを試したい場合は、オープンソースの [LivLiv Player](https://github.com/livliv-dev/player)（Apache-2.0）の[ブラウザーインポーター](https://livliv-dev.github.io/player/example/import.html)にドロップして確認することもできます。
+
 ### アカウントやイラストを用意せずにツールを試す
 
 Node.js 24 以上、pnpm 12、[uv](https://docs.astral.sh/uv/) を使用します。初回実行時に、バージョンを固定した Python パッケージがダウンロードされます。信頼できるディレクトリで次のコマンドを実行し、新しくクローンしたリポジトリで試してください。

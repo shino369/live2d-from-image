@@ -71,6 +71,8 @@ This path requires a working local See-through environment. Review the recovered
 | A layered PSD or layout     | [Build the rig](references/psd2live-mcp.md) and adapt the [short-ID physics example](examples/post_rig.json).                                                                               |
 | An existing export          | [Measure a turn](references/standalone.md#measure-a-turn) and [diagnose the result](references/motion-diagnostics.md).                                                                      |
 
+If you already have a layered PSD and want a quick WebGL2 preview without installing PSD2Live or Cubism, you can also drop it into [LivLiv Player](https://github.com/livliv-dev/player)’s [browser importer](https://livliv-dev.github.io/player/example/import.html) (Apache-2.0, runs client-side).
+
 ### Try the tools without an account or artwork
 
 Use Node.js 24+, pnpm 12 and [uv](https://docs.astral.sh/uv/). The first run downloads pinned Python packages. Run these commands from a clean clone in a trusted directory.

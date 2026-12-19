@@ -75,6 +75,8 @@ pnpm studio build front.png work/first --through /path/to/see-through --python /
 | 分層 PSD 或圖層配置   | [綁定模型](references/psd2live-mcp.md)，並依需求修改[使用短 ID 的物理設定範例](examples/post_rig.json)。                                                               |
 | 已匯出的模型          | [量測轉頭動作](references/standalone.md#measure-a-turn)，再[診斷結果](references/motion-diagnostics.md)。                                                              |
 
+如果手邊已經有分層 PSD，想先不安裝 PSD2Live 或 Cubism 就直接在瀏覽器試看眨眼與口型，也可以拖進開源 WebGL2 播放器 [LivLiv Player](https://github.com/livliv-dev/player)（Apache-2.0）的[線上匯入頁](https://livliv-dev.github.io/player/example/import.html)。
+
 ### 沒有帳號或插畫也能試用工具
 
 請使用 Node.js 24 以上版本、pnpm 12 和 [uv](https://docs.astral.sh/uv/)。首次執行時會下載指定版本的 Python 套件。請在可信任的目錄中執行以下指令，複製一份全新的儲存庫並試用工具。
