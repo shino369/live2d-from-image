@@ -1278,7 +1278,7 @@ try {
   const fit=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w*h===0)return;
-    const [spanX,spanY,cx,cy]=(emma ? {full:[1840,2670,1006,1280],face:[590,860,1006,503],bust:[1020,1440,1006,759]} : {tail:[1570,2000,752,956],full:[1560,2770,765,1360],face:[1170,1040,715,466],bust:[1250,1390,712,650]})[$('frame').value];
+    const [spanX,spanY,cx,cy]=(emma ? {full:[1840,2670,1006,1280],face:[590,860,1006,503],bust:[1020,1440,1006,759]} : {tail:[1570,2000,752,956],full:[1560,2770,765,1360],face:[720,940,715,450],bust:[1250,1390,712,650]})[$('frame').value];
     const s=Math.min(w/(spanX+({face:270,bust:260,tail:130,full:100}[$('frame').value])),h/spanY);
     Object.assign(player.view,{zoom:s/Math.min(w/player.width,h/player.height),x:(player.width/2-cx)*s,y:(player.height/2-cy)*s});
   };
