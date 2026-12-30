@@ -1622,11 +1622,12 @@ function kneeFromPose(pitch,bodyPitch) {
   video.muted=true;video.playsInline=true
   let mode='',token=0,tracker=null,stream=null,baseline=null,latest=null
   let lastFrame=-1,lastDetection=-Infinity,lastGood=-Infinity,phase=0
-  let videoCallback=null,frameReady=false
+  let videoCallback=null,frameReady=false,lastVideoSignal=-Infinity
   function watchFrames(version){
     if(!video.requestVideoFrameCallback)return
     videoCallback=video.requestVideoFrameCallback(()=>{
       if(token!==version)return
+      lastVideoSignal=performance.now()
       frameReady=true
       watchFrames(version)
     })
@@ -1646,7 +1647,7 @@ function kneeFromPose(pitch,bodyPitch) {
     if(mode==='camera'){stopMic();endFace()}
     mode='';token++;$('stop-camera').hidden=true;select.options[0].text='Follow pointer'
     if(videoCallback!==null)video.cancelVideoFrameCallback?.(videoCallback)
-    videoCallback=null;frameReady=false
+    videoCallback=null;frameReady=false;lastVideoSignal=-Infinity
     stream?.getTracks().forEach(t=>t.stop());stream=null
     video.pause();video.srcObject=null
     tracker?.close();tracker=null
@@ -1717,7 +1718,7 @@ function kneeFromPose(pitch,bodyPitch) {
     // Consume at most one new frame per draw. Some mobile browsers stall
     // frame callbacks for an offscreen video, so retain a clock fallback.
     const elapsed=now-lastDetection
-    const fallback=(videoCallback===null||elapsed>100)&&video.currentTime!==lastFrame
+    const fallback=now-lastVideoSignal>67&&video.currentTime!==lastFrame
     if(video.readyState>=2&&elapsed>=28&&(frameReady||fallback)){
       frameReady=false;lastFrame=video.currentTime;lastDetection=now
       const detection=tracker.detectForVideo(video,now)
@@ -1810,14 +1811,15 @@ function kneeFromPose(pitch,bodyPitch) {
     player.setParameter(blushId,Number(tint.value));
     stepFollow(dt);
     let level=Number($('mouth').value),weights={};
+    // Continue metering while the user temporarily overrides the mouth.
+    let voice=null
+    try{voice=mic?.read?.()}catch{stopMic('Microphone unavailable.')}
     const trackingMouth=!vowel&&!talk&&level===0&&(mode==='camera'||!!mic?.read)
     if(vowel){level=VOWEL_OPEN[vowel];weights[vowel]=1}
     else if(talk){const r=babble(dt);level=r.open;if(r.vowel)weights[r.vowel]=1}
     else if(trackingMouth){
       const face=mode==='camera'&&latest?aimFace:null
       level=face?.open??0;weights=face?.weights??{}
-      let voice=null
-      try{voice=mic?.read?.()}catch{stopMic('Microphone unavailable.')}
       if(voice){
         if(face){
           // Keep real lip closures and silent expressions. Speech refines
