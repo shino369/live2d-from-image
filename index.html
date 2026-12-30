@@ -20,8 +20,8 @@
 <meta name="twitter:image" content="https://shino369.github.io/live2d-from-image/echan-emma.png">
 <meta name="twitter:image:alt" content="E-chan with purple cat ears and a winking, white-haired Emma flank the Live2D From Image logo.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="studio.css?v=23">
-<script type="module" src="viewer.js?v=124"></script>
+<link rel="stylesheet" href="studio.css?v=24">
+<script type="module" src="viewer.js?v=124.1"></script>
 </head>
 <body>
 <header>
@@ -41,6 +41,7 @@ Live2D From Image</a>
 <div id="loading" role="status">Loading model…</div>
 <div class="camera" aria-label="Camera framing" role="group"><button data-shot="face">Face</button><button data-shot="bust" aria-pressed="true">Portrait</button><button data-shot="full">Full body</button></div>
 <button id="stop-camera" hidden>Stop camera</button>
+<button id="stop-mic" hidden>Stop mic</button>
 <button id="focus" aria-label="Hide controls" title="Hide controls"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
 </section>
 <aside>
@@ -54,12 +55,18 @@ Live2D From Image</a>
 <section><h2>Expression</h2><div id="expressions"></div></section>
 <section><h2>Motion</h2><div class="line"><select id="clip" aria-label="Motion"><option value="">Follow pointer</option></select><button id="replay" title="Replay motion" aria-label="Replay motion">↻</button></div>
 <div class="line follow"><button id="lean-test" aria-pressed="false">Lean</button><button id="camera" aria-pressed="false" aria-describedby="tracking">Start camera</button><button id="center" disabled>Center</button></div>
-<div id="tracking" data-state="off" role="status">Head, eyes and mouth · on-device tracking</div></section>
+<div id="tracking" data-state="off" role="status">Head, eyes and mouth · on-device tracking</div>
+<div class="line mic-row">
+<button id="mic" aria-pressed="false" aria-describedby="mic-status">Start mic</button>
+<span id="mic-status" role="status" data-state="off">Optional · on-device lip sync</span>
+<meter id="mic-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
+</div>
+</section>
 <section><h2>Pose</h2><div id="toggles"></div></section>
 <section><h2>Face</h2>
 <label class="range">Blush<input type="range" min="0" max="1" step=".01" value=".76" id="blush"></label>
 <label class="range">Mouth<input id="mouth" type="range" min="0" max="1" step=".01" value="0"></label>
-<div class="line"><div id="vowels"></div><button id="talk" aria-pressed="false" title="Animate the mouth without audio">Lip sync</button></div>
+<div class="line"><div id="vowels"></div><button id="talk" aria-pressed="false" title="Animate the mouth without audio">Lip demo</button></div>
 </section>
 <section><h2>Stage</h2><div class="line"><select id="bg" aria-label="Background"><option value="">Stardust</option><option value="#f8efff">Lilac</option><option value="#fff">White</option><option value="#30233f">Night</option><option value="#00b140">Green screen</option></select>
 <label><input id="body-follow" type="checkbox" checked> Body follow</label></div></section>
@@ -74,7 +81,7 @@ Live2D From Image</a>
 <select id="frame"><option value="face">Face</option><option selected value="bust">Portrait</option><option value="full">Full body</option></select>
 <select id="expression"><option value="">Default</option></select>
 <button id="sweep"></button><label id="advanced-label"><input id="advanced" type="checkbox"></label>
-<button id="mic"></button><span id="mic-status"></span><span id="hit"></span></div>
+<span id="hit"></span></div>
 <span id="error" role="alert"></span>
 <footer>Demo only · <a href="NOTICE.txt" target="_blank" rel="noopener">Model rights &amp; credits</a></footer>
 </aside></main></body></html>

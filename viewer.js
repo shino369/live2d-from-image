@@ -1256,9 +1256,124 @@ try {
         
   let talk=null, mic=null, vowel='', sweep=0;
   const pressed=(id,v)=>$(id).setAttribute('aria-pressed',String(!!v));
-  const stopMic=()=>{mic?.stop(); mic=null; pressed('mic',false); $('mic-status').textContent='';};
+  const micButton=$('mic'),micStatus=$('mic-status'),stopAudio=$('stop-mic')
+  const meter=$('mic-level')
+  function micState(state,text){
+    const pending=state==='pending',active=state==='active'
+    micButton.textContent=pending?'Cancel mic':active?'Stop mic':'Start mic'
+    pressed('mic',active||pending)
+    micStatus.dataset.state=state
+    micStatus.textContent=text
+    stopAudio.hidden=!(pending||active)
+    stopAudio.textContent=pending?'Cancel mic':'Stop mic'
+    meter.hidden=!active
+    if(!active)meter.value=0
+  }
+  function stopMic(reason=''){
+    const old=mic
+    mic=null
+    old?.stream?.getTracks().forEach(t=>t.stop())
+    old?.context?.close().catch(()=>{})
+    micState(reason?'error':'off',reason||'Optional · on-device lip sync')
+  }
+  // A media stream source feeds only the analyser. No monitor, recording or upload.
+  function voiceReader(context,stream){
+    const source=context.createMediaStreamSource(stream)
+    const meterNode=context.createAnalyser()
+    const rate=context.sampleRate
+    meterNode.fftSize=rate>64000?4096:rate>32000?2048:1024
+    source.connect(meterNode)
+    const raw=new Float32Array(meterNode.fftSize)
+    const stride=Math.max(1,Math.round(rate/11025)),fs=rate/stride
+    const x=new Float64Array(Math.floor(raw.length/stride))
+    const windowing=x.map((_,i)=>.54-.46*Math.cos(2*Math.PI*i/(x.length-1)))
+    let previous=-1,last=null
+    return ()=>{
+      if(context.state!=='running'||stream.getAudioTracks()[0].muted){
+        meter.value=0
+        return null
+      }
+      if(context.currentTime-previous<.018)return last
+      previous=context.currentTime
+      last=null
+      meterNode.getFloatTimeDomainData(raw)
+      let energy=0,crossings=0
+      for(let i=0;i<raw.length;i++){
+        energy+=raw[i]*raw[i]
+        if(i&&(raw[i]>=0)!==(raw[i-1]>=0))crossings++
+      }
+      const rms=Math.sqrt(energy/raw.length)
+      meter.value=sat(rms*7)
+      if(rms<.009||crossings*rate/(2*raw.length)>3200)return null
+      let prev=0
+      for(let i=0;i<x.length;i++){
+        let s=0
+        for(let j=0;j<stride;j++)s+=raw[i*stride+j]
+        s/=stride
+        x[i]=(s-.97*prev)*windowing[i]
+        prev=s
+      }
+      const a=lpc(x,Math.round(fs/1000)+3)
+      if(!a)return null
+      const peaks=findFormants(a,fs)
+      const first=peaks.find(([f])=>f>=220&&f<=1150)
+      if(!first)return null
+      const second=peaks.filter(([f])=>f>=Math.max(650,first[0]+250)&&f<=3000)
+        .sort((a,b)=>b[1]-a[1])[0]
+      if(!second)return null
+      const weights={}
+      let sum=0,jaw=0
+      for(const v of VOWELS){
+        const [f1,f2]=BASE_FORMANTS[v]
+        const d=Math.log(first[0]/f1)**2+Math.log(second[0]/f2)**2
+        const w=Math.exp(-d/(2*.205**2))
+        sum+=w;jaw+=w*VOWEL_OPEN[v];weights[v]=w
+      }
+      if(sum<.07)return null
+      for(const v of VOWELS)weights[v]/=sum
+      const strength=ramp(rms,.009,.036)
+      last={weights,open:jaw/sum*strength,confidence:strength*sat(sum*2)}
+      return last
+    }
+  }
+  micButton.onclick=async()=>{
+    if(mic){stopMic();return}
+    if(document.hidden)return
+    if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext){
+      stopMic('Mic unavailable in this browser.');return
+    }
+    const session={}
+    mic=session
+    micState('pending','Waiting for microphone access…')
+    const fail=message=>{if(mic===session)stopMic(message)}
+    try{
+      const context=session.context=new AudioContext()
+      const ready=context.resume().catch(()=>fail('Could not start audio.'))
+      const stream=await navigator.mediaDevices.getUserMedia({
+        audio:{echoCancellation:true,noiseSuppression:true,channelCount:1},video:false
+      })
+      if(mic!==session){stream.getTracks().forEach(t=>t.stop());return}
+      session.stream=stream
+      const track=stream.getAudioTracks()[0]
+      track.onended=()=>fail('Microphone disconnected.')
+      await ready
+      if(mic!==session)return
+      if(track.readyState!=='live'||context.state!=='running'){
+        fail('Microphone unavailable.');return
+      }
+      session.read=voiceReader(context,stream)
+      demo(false);$('mouth').value=0;held.delete('ParamMouthOpenY')
+      micState('active','Live · on device')
+    }catch(e){
+      fail(e.name==='NotAllowedError'?'Mic access blocked.':'Microphone unavailable.')
+    }
+  }
+  stopAudio.onclick=()=>stopMic()
+  new IntersectionObserver(([entry])=>{
+    stopAudio.classList.toggle('inline-visible',entry.intersectionRatio>.95)
+  },{threshold:.95}).observe(micButton)
   const demo=v=>{talk=v?{t:0}:null;pressed('talk',v);};
-  $('talk').onclick=()=>{stopMic();demo(!talk);};
+
 
   $('mouth').oninput=()=>{stopMic();demo(false);held.delete('ParamMouthOpenY')};
   for(const v of VOWELS){
@@ -1528,7 +1643,7 @@ function kneeFromPose(pitch,bodyPitch) {
   const dead=(v,t)=>Math.sign(v)*Math.max(0,Math.abs(v)-t)
   function stopFollow(){
     if(!mode)return
-    if(mode==='camera')endFace()
+    if(mode==='camera'){stopMic();endFace()}
     mode='';token++;$('stop-camera').hidden=true;select.options[0].text='Follow pointer'
     if(videoCallback!==null)video.cancelVideoFrameCallback?.(videoCallback)
     videoCallback=null;frameReady=false
@@ -1591,8 +1706,12 @@ function kneeFromPose(pitch,bodyPitch) {
     $('stop-camera').classList.toggle('inline-visible',entry.intersectionRatio>.95)
   },{threshold:.95}).observe(cam)
   center.onclick=()=>{if(latest){baseline={...latest,eyes:openEyes(latest.face)};aimFace=restFace;targetPose={X:0,Y:0,Z:0,lean:0}}}
-  addEventListener('pagehide',stopFollow)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='camera')stopFollow()})
+  function stopMedia(){
+    if(mode==='camera')stopFollow()
+    else stopMic()
+  }
+  addEventListener('pagehide',stopMedia)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMedia()})
   function cameraStep(now){
     if(!tracker)return
     // Consume at most one new frame per draw. Some mobile browsers stall
@@ -1691,15 +1810,33 @@ function kneeFromPose(pitch,bodyPitch) {
     player.setParameter(blushId,Number(tint.value));
     stepFollow(dt);
     let level=Number($('mouth').value),weights={};
-    const trackingMouth=mode==='camera'&&!vowel&&!talk&&level===0
+    const trackingMouth=!vowel&&!talk&&level===0&&(mode==='camera'||!!mic?.read)
     if(vowel){level=VOWEL_OPEN[vowel];weights[vowel]=1}
-    else if(mic){const r=mic.read();level=r.vol;weights=r.w;$('mic-status').textContent=r.top.toUpperCase()}
     else if(talk){const r=babble(dt);level=r.open;if(r.vowel)weights[r.vowel]=1}
-    else if(trackingMouth){level=aimFace.open;weights=aimFace.weights}
+    else if(trackingMouth){
+      const face=mode==='camera'&&latest?aimFace:null
+      level=face?.open??0;weights=face?.weights??{}
+      let voice=null
+      try{voice=mic?.read?.()}catch{stopMic('Microphone unavailable.')}
+      if(voice){
+        if(face){
+          // Keep real lip closures and silent expressions. Speech refines
+          // the vowel more strongly than the jaw to preserve articulation.
+          const mix=.76*voice.confidence
+          level+=.32*voice.confidence*ramp(level,.015,.12)*(voice.open-level)
+          weights=Object.fromEntries(VOWELS.map(v=>[v,(weights[v]||0)*(1-mix)+voice.weights[v]*mix]))
+        }else{
+          level=voice.open;weights=voice.weights
+        }
+      }
+    }
     const k=1-Math.exp(-dt/.043);
     open+=(level-open)*k;
     const tongue=activeState.get('tongue_out')||held.get('ParamTongue')>=.5;
-    player.setParameter('ParamMouthOpenY',tongue?0:open);
+    // Below this point the first open-lip triangles can invert. Keep the
+    // smoother running through the transition but draw the closed pose.
+    const jaw=(trackingMouth||level===0)&&open<.07?0:open
+    player.setParameter('ParamMouthOpenY',tongue?0:jaw);
     player.setParameter('ParamMouthPressLipOpen',tongue?-1:0);
 
     const vals=player.parameterValues(),ko=1-Math.exp(-dt/BODY_LAG);
@@ -1732,7 +1869,7 @@ function kneeFromPose(pitch,bodyPitch) {
     for(const [id,v] of held)player.setParameter(id,v);
     // The fitted lip fades with vowel weight. Release the vowel as the
     // shared opening closes, even if a mic or held key is still active.
-    const voiced=tongue?0:Math.min(1,Math.max(0,held.get('ParamMouthOpenY')??open)/.05);
+    const voiced=tongue?0:Math.min(1,Math.max(0,held.get('ParamMouthOpenY')??jaw)/.05);
     for(const v of VOWELS){
       vowelW[v]+=((weights[v]||0)-vowelW[v])*k;
       const id=VOWEL_PARAM[v];
@@ -1747,7 +1884,7 @@ function kneeFromPose(pitch,bodyPitch) {
     player.behaviors(mode==='camera'?0:autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (mode||sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
     origUpdate(dt);
     const manualVowel=emma&&vowel
-    if(manualVowel||(trackingMouth&&!tongue&&open>.065&&!held.has('ParamMouthOpenY')&&
+    if(manualVowel||(trackingMouth&&!tongue&&jaw>0&&!held.has('ParamMouthOpenY')&&
         !VOWELS.some(v=>held.has(VOWEL_PARAM[v])))){
       const roll=held.get('ParamAngleZ')??(mode==='camera'?pose.Z:0)
       shapeSpeech(manualVowel,ramp(open,.065,.16),roll*Math.PI/180)
@@ -1859,7 +1996,7 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')player.lookAt(0,0)})
 const look=canvas.onpointermove
 canvas.onpointermove=e=>{if(!mode&&!select.value)look(e)}
-$('talk').onclick=()=>{if(!mode)chooseMotion('');demo(!talk)}
+$('talk').onclick=()=>{stopMic();if(!mode)chooseMotion('');demo(!talk)}
 resetAll()
 $('loading').hidden=true
 if(matchMedia('(pointer:coarse)').matches)document.querySelector('.hint').textContent='Drag on the stage to guide her gaze.'
