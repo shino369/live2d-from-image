@@ -159,6 +159,66 @@ curves when tuning a different model. The distances depend on scale and hair len
   curl toward the tip and layer turn follow-through on the idle motion. For a
   sleeve, keep the cuff and underlying hand on the same side's driver.
 
+## Isolate a faulty in-between
+
+**Blink and smile.** Hold the gaze steady and scrub each eye from open to shut
+with the smile weight first at zero, then at one. Sample the last few percent
+before closure and the return path. Compare lash height relative to the iris,
+the remaining strip of white and the outer corner. A second faint arc points to
+overlapping visibility curves. A single lash that rises midway through closure
+calls for a geometry check. Inspect the same opening key on both smile planes
+for the upper lash, crease and eye white. If a separate drawing owns the closed
+smile, copy the neutral travel to the unwanted smile keys only. Preserve the
+artist's closed drawing and all unrelated axes. Recheck one-sided winks and a
+tracked smile with both eyes open.
+
+**Gestures and clothing.** Test the face and hands independently. For a hand
+raised to the cheek, swap to a drawn bent arm at the shoulder. A rotation of
+the hanging arm rarely gives the same elbow or foreshortening. For crossed
+hands, separate the two arms and complete the occluded hand. Hide the front
+one and check the full contour behind it. Keep each wrist and cuff on the same
+side's driver. Put the inside of a wide sleeve behind the elbow and its front
+rim above the arm. Check the shoulder seam and the lowest cuff point on both
+turns. If the point fans out, reduce its local travel while keeping the
+shoulder attached.
+
+**Vowels in conversation.** First hold jaw opening constant and drive one vowel
+at a time. Repeat at low, middle and loud speech levels. A preset that also
+changes the jaw can conceal five nearly identical shapes at high volume.
+Measure rim width and height in the face frame. Then replay a recorded line
+through the host's lip-sync analyser and save the jaw and all five weights at
+the same timestamps. Compare those poses at normal avatar size. If the weights
+differ but the rims converge, tune the jaw response per vowel. If weights barely
+change, investigate the audio driver. Verify silence, a downward nod and a
+closed smile after speech.
+
+## Check rotating details and reduced previews
+
+For spiral eyes, give the iris, glint and rotating stroke separate jobs. Keep
+the original iris visible and pin the glint to it. Put a pivot at the centre
+of the iris. A stroke's bounding box can be off-centre because one end extends
+past the last turn. Drive a full revolution with a repeating phase and several
+intermediate keys. Match both endpoints. A single interpolation across half a
+turn can collapse the mesh.
+
+Measure a rim vertex relative to the pivot at fixed head angles. Unwrap the
+angle and check direction, total rotation, radius and the loop boundary. Repeat
+at full and partial expression weights. A model can spin correctly on the hidden
+plane and stay still on the visible plane. Copy the same travel across the
+visibility axis, then restore opacity keys and check both transitions. Test the
+host's idle clip as well as explicit slider input.
+
+For a lightweight viewer, remove excluded outfits from the delivered artwork.
+Inspect the packed texture. Preserve small face details at native resolution
+where possible. Resize each part independently with alpha-weighted colour.
+For weights summing to one, average alpha and premultiplied RGB together.
+Divide colour by the resulting alpha once when writing a straight-alpha PNG.
+Give each region its own padded border, remap its UVs and check the upload
+path for a second premultiplication. Compare the same poses in the full and
+reduced players against white and dark backgrounds. Trace any new dark pixels
+along the contour. A continuous line across a cuff deserves investigation even
+when the average image error is small.
+
 ## Regression and delivery
 
 - Sample intermediate values between keys. For each triangle compare the sign of

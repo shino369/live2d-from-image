@@ -161,7 +161,9 @@ For a webcam preview, use the [camera tracking guide](references/web-qa-and-vide
 
 First save a reference pose with its evaluated parameters. Compare the same pose, intermediate
 frames and motion in the new export. The [measurement guide](references/motion-diagnostics.md)
-shows how to distinguish art, geometry, physics and export problems.
+shows how to distinguish art, geometry, physics and export problems. For a mid-blink
+jump, a detached sleeve or vowels that look alike in speech, [isolate the failing
+in-between](references/motion-diagnostics.md#isolate-a-faulty-in-between).
 
 1. Inspect `export_report.json` (`moc3_validation.ok == true`, `vts_validation.ok == true`, zero unexpected `export_losses.total_dropped`, check `warnings` such as `physics_unmatched_outputs`) and review `poses_full.png`, `poses_face*.png`, and `poses_sabun*.png` for:
    - Eye blink alignment & closed-eye immunity on smile/gloom expressions
