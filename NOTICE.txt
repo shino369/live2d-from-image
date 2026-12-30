@@ -1,10 +1,13 @@
-E-chan | Interactive preview
+E-chan and Emma | Interactive preview
 Copyright (c) 2026 shino369. All rights reserved.
 
-The E-chan character, artwork, preview images and demo rig are provided for
+The E-chan and Emma artwork, preview images and demo rigs are provided for
 viewing and interaction on this site only. They are excluded from the
 Live2D From Image skill's MIT license. No permission is granted for reuse,
 redistribution or commercial use of these assets without the owner's consent.
+
+Emma (GPTちゃん, 白竜のエマ) wears Lily in this demo. Original GPT-chan
+character design by ZipZipPipe. Emma model and rig by shino369.
 
 This viewer uses the PSD2Live web player and WebAssembly runtime v3.10.0.
 https://github.com/tsunehimatoi/psd2live

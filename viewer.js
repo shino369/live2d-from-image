@@ -896,10 +896,74 @@ export class P2LPlayer {
 }
 
 
-const WEB_UI={"title":"Live2D From Image","sliders":{"groups":{"Angles":["ParamAngleX","ParamAngleY","ParamAngleZ","ParamBodyAngleZ","ParamBodyAngleX","ParamBodyAngleY"],"Pose":["ParamEyeExpr","ParamTongue","ParamBlush","ParamArmPose","ParamPaws"],"Ears":["ParamEarTilt","ParamEarDroop"]},"hide":["ParamOutfit"]},"prop_expression_ids":["exp_moe_sleeve","exp_tongue_toggle","exp_droop_ears","outfit_kareshirt","outfit_pop","exp_paws"],"toggles":[{"id":"moe_sleeve","label":"Hands up","parameter":"ParamArmPose","on_value":1,"off_value":0},{"id":"shirt_paws","label":"Sleeve paws","parameter":"ParamPaws","on_value":1,"off_value":0,"requires":"moe_sleeve"},{"id":"tongue_out","label":"Tongue out","parameter":"ParamTongue","on_value":1,"off_value":0},{"id":"droop_ears","label":"Droop ears","parameter":"ParamEarDroop","on_value":1,"off_value":0}]}, actions=[{"id":"modifier:m29:6d6f74696f6e","name":"Idle","duration":12,"loop":true},{"id":"modifier:m30:6d6f74696f6e","name":"Blink","duration":1.2,"loop":false},{"id":"modifier:m31:6d6f74696f6e","name":"Nod","duration":1.58,"loop":false},{"id":"modifier:m32:6d6f74696f6e","name":"Shake","duration":1.67,"loop":false},{"id":"modifier:m33:6d6f74696f6e","name":"Talk","duration":6.0399995,"loop":false}];
+const emma = new URLSearchParams(location.search).get('model') === 'emma';
+const modelName = emma ? 'Emma' : 'E-chan';
+const startFace = emma ? '' : 'smug';
+const blushId = emma ? 'ParamCheek' : 'ParamBlush';
+const WEB_UI = emma ? {"sliders":{"groups":{"Angles":["ParamAngleX","ParamAngleY","ParamAngleZ","ParamBodyAngleZ","ParamBodyAngleX","ParamBodyAngleY"],"Pose":["ParamGesture","ParamDizzy","ParamSpin","ParamPout","ParamRestLip","ParamCheek"],"Dragon":["ParamEarFlap","ParamWingFlap","ParamTailDrive","ParamTailTip"]},"hide":["ParamOutfit"]},"toggles":[{"id":"cover","label":"Laugh","parameter":"ParamGesture","off_value":0,"on_value":1,"exclusive_group":"hands"},{"id":"heart","label":"Relief","parameter":"ParamGesture","off_value":0,"on_value":-1,"exclusive_group":"hands"},{"id":"wings","label":"Spread wings","parameter":"ParamWingFlap","off_value":0,"on_value":1},{"id":"ears","label":"Perk ears","parameter":"ParamEarFlap","off_value":0,"on_value":1}]} : {"title":"Live2D From Image","sliders":{"groups":{"Angles":["ParamAngleX","ParamAngleY","ParamAngleZ","ParamBodyAngleZ","ParamBodyAngleX","ParamBodyAngleY"],"Pose":["ParamEyeExpr","ParamTongue","ParamBlush","ParamArmPose","ParamPaws"],"Ears":["ParamEarTilt","ParamEarDroop"]},"hide":["ParamOutfit"]},"prop_expression_ids":["exp_moe_sleeve","exp_tongue_toggle","exp_droop_ears","outfit_kareshirt","outfit_pop","exp_paws"],"toggles":[{"id":"moe_sleeve","label":"Hands up","parameter":"ParamArmPose","on_value":1,"off_value":0},{"id":"shirt_paws","label":"Sleeve paws","parameter":"ParamPaws","on_value":1,"off_value":0,"requires":"moe_sleeve"},{"id":"tongue_out","label":"Tongue out","parameter":"ParamTongue","on_value":1,"off_value":0},{"id":"droop_ears","label":"Droop ears","parameter":"ParamEarDroop","on_value":1,"off_value":0}]};
+const actions = [{"id":"modifier:m29:6d6f74696f6e","name":"Idle","duration":12,"loop":true},{"id":"modifier:m30:6d6f74696f6e","name":"Blink","duration":1.2,"loop":false},{"id":"modifier:m31:6d6f74696f6e","name":"Nod","duration":1.58,"loop":false},{"id":"modifier:m32:6d6f74696f6e","name":"Shake","duration":1.67,"loop":false},{"id":"modifier:m33:6d6f74696f6e","name":"Talk","duration":6.0399995,"loop":false}];
+const emmaFaces = {
+  "emma_Wink": {
+    "EyeLOpen": 0,
+    "EyeLSmile": 1,
+    "EyeROpen": 1,
+    "EyeRSmile": 0,
+    "BrowLY": 0.22,
+    "MouthForm": 0.75
+  },
+  "emma_Joy": {
+    "EyeLSmile": 1,
+    "EyeRSmile": 1,
+    "EyeLOpen": 0,
+    "EyeROpen": 0,
+    "MouthForm": 0,
+    "BrowLY": 0.12,
+    "BrowRY": 0.12,
+    "EarFlap": 0.22
+  },
+  "emma_Confused": {
+    "Dizzy": 1,
+    "Pout": 0,
+    "RestLip": 1,
+    "EyeLOpen": 1.9,
+    "EyeROpen": 1.9,
+    "EyeLSmile": 0,
+    "EyeRSmile": 0,
+    "EyeBallX": 0,
+    "EyeBallY": 0,
+    "BrowLY": 0.16,
+    "BrowRY": 0.13,
+    "BrowLAngle": 0.83,
+    "BrowRAngle": 0.83,
+    "Cheek": 0.95
+  },
+  "emma_Huffy": {
+    "Dizzy": 0,
+    "Pout": 1,
+    "RestLip": -1,
+    "EyeLOpen": 0.74,
+    "EyeROpen": 0.74,
+    "EyeLSmile": 0,
+    "EyeRSmile": 0,
+    "BrowLY": -0.68,
+    "BrowRY": -0.86,
+    "BrowLAngle": -1,
+    "BrowRAngle": -1,
+    "Cheek": 0.95,
+    "CheekPuff": 0.67
+  }
+};
+document.querySelector('[data-character=' + (emma ? 'emma' : 'echan') + ']').setAttribute('aria-current', 'page');
+document.body.classList.toggle('emma', emma);
+document.title = modelName + ' · Live2D From Image';
+document.querySelector('.studio').setAttribute('aria-label', modelName + ' preview');
+document.querySelector('#stage').setAttribute('aria-label', modelName + '. Move the pointer or drag to turn her head.');
+document.querySelector('#loading').textContent = 'Loading ' + modelName + '…';
+if (emma) document.querySelector('.hint').textContent = 'Emma in Lily · Move your pointer to guide her gaze.';
 const canvas=document.querySelector("#stage");
 try {
- const player=await P2LPlayer.create(canvas,"./player.wasm","./echan-demo.p2lrt?v=21");
+ const player=await P2LPlayer.create(canvas,"./player.wasm",emma ? './emma-lily.p2lrt?v=123' : './echan-demo.p2lrt?v=21');
+  if (emma) actions.forEach((action,i) => { action.id = player.clips[i] });
   const select = document.getElementById("clip");
   for (const id of player.clips) select.add(new Option(id, id));
   select.onchange = () => player.play(select.value || null);
@@ -929,7 +993,7 @@ try {
   const applyParams = () => {
 
     enforceRequires();
-    const paramVals = new Map([['ParamOutfit',1]]);
+    const paramVals = new Map([['ParamOutfit',emma?0:1]]);
     for (const t of WEB_UI.toggles || []) {
       if (!paramVals.has(t.parameter)) paramVals.set(t.parameter, t.off_value);
     }
@@ -1084,7 +1148,7 @@ try {
         o: 'ParamO',
       };
       // how far each vowel opens the jaw (lip sync level) in the talk demo
-      const VOWEL_OPEN = { a: 0.95, i: 0.45, u: 0.5, e: 0.6, o: 0.75, n: 0.0 };
+      const VOWEL_OPEN = emma ? {a:.9605,i:.2465,u:.4845,e:.5525,o:.7905,n:0} : { a: 0.95, i: 0.45, u: 0.5, e: 0.6, o: 0.75, n: 0.0 };
       // "za-ko za-ko, o-ji-sa-n" (ざこざこ、おじさん) as (vowel, seconds)
       const BABBLE = [
         ['a', 0.16],
@@ -1214,7 +1278,7 @@ try {
   const fit=()=>{
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w*h===0)return;
-    const [spanX,spanY,cx,cy]={tail:[1570,2000,752,956],full:[1560,2770,765,1360],face:[1170,1040,715,466],bust:[1250,1390,712,650]}[$('frame').value];
+    const [spanX,spanY,cx,cy]=(emma ? {full:[1840,2670,1006,1280],face:[590,860,1006,503],bust:[1020,1440,1006,759]} : {tail:[1570,2000,752,956],full:[1560,2770,765,1360],face:[1170,1040,715,466],bust:[1250,1390,712,650]})[$('frame').value];
     const s=Math.min(w/(spanX+({face:270,bust:260,tail:130,full:100}[$('frame').value])),h/spanY);
     Object.assign(player.view,{zoom:s/Math.min(w/player.width,h/player.height),x:(player.width/2-cx)*s,y:(player.height/2-cy)*s});
   };
@@ -1255,9 +1319,10 @@ try {
   $('params-btn').addEventListener('click',syncParameters);
   syncButtons();
   const tint=$('blush');
-  tint.oninput=()=>{held.delete('ParamBlush');release('ParamBlush',Number(tint.value))};
+  const defaultTint=emma?.12:.76;
+  tint.oninput=()=>{release(blushId,Number(tint.value))};
 
-  expression.value='smug';player.expression('smug');
+  expression.value=startFace;player.expression(startFace||null);
   // AngleY is negative below the horizon. The lagged torso limits how far
 // the knees follow a quick glance. Both must be down to sustain a bend.
 function kneeFromPose(pitch,bodyPitch) {
@@ -1267,7 +1332,7 @@ function kneeFromPose(pitch,bodyPitch) {
 }
 
   let breathTime=0;
-  const foot=player.meshIds.indexOf('ArtMeshFootwear2');
+  const foot=player.meshIds.indexOf(emma?'ArtMeshFootwearL3':'ArtMeshFootwear2');
   const centre=()=>{const a=player.meshVertices(foot);let x=0,y=0;for(let j=0;j<a.length;j+=2){x+=a[j];y+=a[j+1]}return [x*2/a.length,y*2/a.length]};
   const origin=centre();
 
@@ -1380,6 +1445,10 @@ function kneeFromPose(pitch,bodyPitch) {
 
   const cameraLooks={"smug":{"EyeLOpen":0.8,"EyeROpen":0.8,"EyeExpr":0,"BrowLAngle":-0.35,"BrowRAngle":-0.35,"EarTilt":0.25,"Cheek":0.25,"MouthForm":1},"smile":{"MouthForm":1,"EyeLOpen":1.13,"EyeROpen":1.13,"BrowLY":0.3,"BrowRY":0.3,"BrowLAngle":0.2,"BrowRAngle":0.2,"Cheek":0.5,"EarTilt":0.35},"shy":{"Cheek":1,"MouthForm":0.4,"EyeBallY":-0.4,"BrowLAngle":0.5,"BrowRAngle":0.5,"EarTilt":-0.7},"angry":{"EyeTilt":1,"BrowLY":-0.7,"BrowRY":-0.7,"BrowLAngle":-0.9,"BrowRAngle":-0.9,"EarTilt":-0.55,"MouthForm":-0.55,"MouthShrug":0.22},"surprised":{"BrowLY":0.9,"BrowRY":0.9,"EarTilt":1,"MouthRestO":1},"teasing":{"EyeExpr":1,"EarTilt":0.45,"Cheek":0.3,"MouthForm":1,"BrowLY":0.52,"BrowLAngle":0.71,"BrowRY":0.34,"BrowRAngle":0.71},"sleepy":{"EyeLOpen":0.64,"EyeROpen":0.64,"BrowLY":-0.45,"BrowRY":-0.45,"EarTilt":-0.55,"MouthPuckerWiden":-0.25},"flustered":{"EyeExpr":2,"EarTilt":-0.95,"BrowLY":0.16,"BrowLAngle":0.94,"BrowRY":0.16,"BrowRAngle":0.94,"MouthRestO":1,"MouthForm":0},"sad":{"EyeTilt":-1,"BrowLY":-0.45,"BrowRY":-0.45,"BrowLAngle":0.85,"BrowRAngle":0.85,"EarTilt":-0.85,"MouthForm":-0.35,"MouthPuckerWiden":-0.25}}
 
+  if (emma) Object.assign(cameraLooks, emmaFaces, {
+    sad: { BrowLY:-.5, BrowRY:-.5, BrowLAngle:.9, BrowRAngle:.9, BrowLForm:.4, BrowRForm:.4, MouthForm:-.5 },
+    angry: { BrowLY:-.8, BrowRY:-.8, BrowLAngle:-.8, BrowRAngle:-.8, MouthForm:-1 }
+  })
   const restFace={L:1,R:1,x:0,y:0,bL:0,bR:0,aL:0,aR:0,smile:0,open:0,weights:{}}
   let aimFace=restFace
   const currentFace={...restFace}
@@ -1412,6 +1481,11 @@ function kneeFromPose(pitch,bodyPitch) {
     v.EyeBallX=q.x;v.EyeBallY=limit(q.y+(v.EyeBallY||0),1)
     v.MouthForm=(v.MouthForm||0)+(1-(v.MouthForm||0))*q.smile
     v.Cheek=sat((v.Cheek||0)+q.smile*.32)
+    if(emma){
+      Object.assign(v,emmaFaces[expression.value]||{})
+      if(expression.value==='angry'&&q.open<.05)v.MouthForm=-1
+      v.Cheek=Math.max(v.Cheek||0,Number(tint.value))
+    }
     for(const key of faceParams)player.setParameter('Param'+key,v[key]??0)
   }
 
@@ -1543,11 +1617,30 @@ function kneeFromPose(pitch,bodyPitch) {
     }
   }
 
+  const p=player, vowelMesh=p.meshIds.indexOf('ArtMeshMouthOpen')
+ function previewVowel(){
+  const i=VOWELS.indexOf(vowel)
+  if(i<0)return
+  const pts=p.meshVertices(vowelMesh)
+  const roll=(held.get('ParamAngleZ')||0)*Math.PI/180,c=Math.cos(roll),s=Math.sin(roll)
+  const xy=Array.from(pts,(val,j)=>j%2===0?val*c+pts[j+1]*s:val*c-pts[j-1]*s)
+  const extent=k=>{const a=xy.filter((_,j)=>j%2===k);return [Math.min(...a),Math.max(...a)]}
+  const [left,right]=extent(0),[top,bottom]=extent(1),cx=(left+right)/2,cy=(top+bottom)/2
+  const sx=[.99,1.15,.78,1.11,.88][i],sy=[1.04,.72,.58,.84,.91][i]
+  const curve=[.3,1.2,0,1.1,0][i],rounding=[0,0,.97,0,.9][i]
+  for(let j=0;j<pts.length;j+=2){
+    const u=(xy[j]-cx)/((right-left)/2),v=(xy[j+1]-cy)/((bottom-top)/2)
+    const k=j<52?1+rounding*(1/Math.max(.5,Math.hypot(u,v))-1):1
+    const x=cx+(xy[j]-cx)*sx*k,y=cy+(xy[j+1]-cy)*sy*k+curve*(.36-u*u)
+    pts[j]=x*c-y*s;pts[j+1]=x*s+y*c
+  }
+ }
+
   const origUpdate=player.update.bind(player);
   player.update=dt=>{
     applyParams();
-    if(held.has("ParamBlush"))tint.value=held.get("ParamBlush");
-    player.setParameter('ParamBlush',Number(tint.value));
+    if(held.has(blushId))tint.value=held.get(blushId);
+    player.setParameter(blushId,Number(tint.value));
     stepFollow(dt);
     let level=Number($('mouth').value),weights={};
     if(vowel){level=VOWEL_OPEN[vowel];weights[vowel]=1}
@@ -1581,6 +1674,12 @@ function kneeFromPose(pitch,bodyPitch) {
     const torso=held.get('ParamBodyAngleY')??body.Y;
     player.setParameter('ParamKnee',$('body-follow').checked?kneeFromPose(pitch,torso):0);
     if(mode==='camera')driveFace(dt);
+    if(emma){
+      player.setParameter('ParamSpin',(breathTime/1.2)%1);
+      player.setParameter('ParamTailDrive',.45*Math.sin(1.85*breathTime));
+      if(!activeState.get('wings')) player.setParameter('ParamWingFlap',.25*Math.sin(2.08*breathTime));
+      if(!activeState.get('ears')) player.setParameter('ParamEarFlap',.16*Math.sin(2.08*breathTime));
+    }
     for(const [id,v] of held)player.setParameter(id,v);
     // The fitted lip fades with vowel weight. Release the vowel as the
     // shared opening closes, even if a mic or held key is still active.
@@ -1598,6 +1697,7 @@ function kneeFromPose(pitch,bodyPitch) {
     if(tongue)player.setParameter('ParamMouthPressLipOpen',-1);
     player.behaviors(mode==='camera'?0:autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (mode||sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
     origUpdate(dt);
+    if(emma&&vowel)previewVowel();
     if($('frame').value==='full'){
       fit();
       const a=centre(),s=player.view.zoom*Math.min(canvas.clientWidth/player.width,canvas.clientHeight/player.height);
@@ -1606,7 +1706,7 @@ function kneeFromPose(pitch,bodyPitch) {
     }
     syncParameters();
   };
-  buttons.find(([,t])=>t.id==='shirt_paws')[0].click();
+  if(!emma) buttons.find(([,t])=>t.id==='shirt_paws')[0].click();
 if (player.advancedFeatures) {
     document.getElementById("advanced-label").hidden = false;
     document.getElementById("advanced").onchange = (e) => player.setAdvanced(e.target.checked ? player.advancedFeatures : 0);
@@ -1643,8 +1743,8 @@ player.update=dt=>{
  originalTick(dt)
  if(activeClip&&!activeClip.loop&&(elapsed+=dt)>=activeClip.duration)chooseMotion('')
 }
-const exprs=['smug','smile','shy','angry','surprised','teasing','sleepy','flustered','sad','']
-const names=['Smug','Smile','Shy','Angry','Surprised','Teasing','Sleepy','Flustered','Sad','Neutral']
+const exprs=emma?['','emma_Joy','emma_Wink','emma_Confused','emma_Huffy','shy','surprised','sleepy','sad','angry']:['smug','smile','shy','angry','surprised','teasing','sleepy','flustered','sad','']
+const names=emma?['Neutral','Smile','Wink','Dizzy','Pout','Shy','Surprised','Sleepy','Sad','Angry']:['Smug','Smile','Shy','Angry','Surprised','Teasing','Sleepy','Flustered','Sad','Neutral']
 const setFace=name=>{
  expression.value=name
  expression.onchange()
@@ -1659,7 +1759,7 @@ for(const [i,id] of exprs.entries()){
  b.onclick=()=>setFace(id)
  $('expressions').append(b)
 }
-setFace('smug')
+setFace(startFace)
 const setShot=val=>{
  canvas.classList.toggle('full',val==='full')
  $('frame').value=val;fit()
@@ -1680,10 +1780,10 @@ for(const {input,id} of liveRows){
 }
 const resetAll=()=>{
  $('params-reset').click();$('physics-reset').click()
- chooseMotion('');setFace('smug');setShot('bust')
+ chooseMotion('');setFace(startFace);setShot('bust')
  $('bg').value='';$('bg').onchange()
  $('mouth').value=0;$('mouth').oninput()
- tint.value=.76;tint.oninput()
+ tint.value=defaultTint;tint.oninput()
  $('body-follow').checked=true
  for(const [b,t] of buttons)activeState.set(t.id,['shirt_paws','moe_sleeve'].includes(t.id))
  syncButtons();applyParams();resetPose();player.lookAt(0,0)
@@ -1712,6 +1812,6 @@ if(matchMedia('(pointer:coarse)').matches)document.querySelector('.hint').textCo
   // for verify_web.mjs --slider
   document.documentElement.dataset.p2lReady = "1";
 } catch (e) {
-  console.error(e); document.getElementById('loading').textContent='Unable to load E-chan. Enable WebGL and reload.'; document.getElementById('loading').hidden=false; document.getElementById('error').textContent = String(e) + (location.protocol === "file:" ? "" : "");
+  console.error(e); document.getElementById('loading').textContent='Unable to load '+modelName+'. Enable WebGL and reload.'; document.getElementById('loading').hidden=false; document.getElementById('error').textContent = String(e) + (location.protocol === "file:" ? "" : "");
   document.documentElement.dataset.p2lReady = "error";
 }
