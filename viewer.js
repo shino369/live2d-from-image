@@ -1769,7 +1769,7 @@ function kneeFromPose(pitch,bodyPitch) {
   const p=player, vowelMesh=p.meshIds.indexOf(emma?'ArtMeshMouthOpen':'ArtMeshObjects5')
   const shapes=[[.99,1.04,.3,0],[1.15,.72,1.2,0],[.78,.58,0,.97],[1.11,.84,1.1,0],[.88,.91,0,.9]]
   // Apply once to the freshly evaluated vertices, in the head's local axes.
-  function shapeSpeech(manual,fade,roll){
+  function shapeSpeech(manual,fade){
     if(vowelMesh<0)return
     const pts=p.meshVertices(vowelMesh)
     if(pts.length!==(emma?88:74))return
@@ -1786,6 +1786,11 @@ function kneeFromPose(pitch,bodyPitch) {
       sy-=fade*(.18*vowelW.i+.08*vowelW.e)
       slant=fade*.08*(currentFace.cornerR-currentFace.cornerL)
     }
+    // Vertices on the two lip edges include both the head and torso roll.
+    // Keep the original unrotated reference for the neutral vowel buttons.
+    const [l,r]=emma?[42,18]:[32,10]
+    const roll=manual&&!mode&&!held.has('ParamAngleZ')&&!held.has('ParamBodyAngleZ')
+      ?0:Math.atan2(pts[r+1]-pts[l+1],pts[r]-pts[l])
     const c=Math.cos(roll),s=Math.sin(roll)
     let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
     for(let j=0;j<pts.length;j+=2){
@@ -1888,8 +1893,7 @@ function kneeFromPose(pitch,bodyPitch) {
     const manualVowel=emma&&vowel
     if(manualVowel||(trackingMouth&&!tongue&&jaw>0&&!held.has('ParamMouthOpenY')&&
         !VOWELS.some(v=>held.has(VOWEL_PARAM[v])))){
-      const roll=held.get('ParamAngleZ')??(mode==='camera'?pose.Z:0)
-      shapeSpeech(manualVowel,ramp(open,.065,.16),roll*Math.PI/180)
+      shapeSpeech(manualVowel,ramp(open,.065,.16))
     }
     if($('frame').value==='full'){
       fit();
