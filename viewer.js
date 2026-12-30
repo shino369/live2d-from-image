@@ -1405,13 +1405,16 @@ function kneeFromPose(pitch,bodyPitch) {
     base.eyes??=openEyes(face)
     const eyes=base.eyes||face
     return solveFace(face,{...base.face,L:eyes.L,R:eyes.R,score:{...base.face.score,
-      eyeBlinkLeft:eyes.score.eyeBlinkLeft,eyeBlinkRight:eyes.score.eyeBlinkRight}})
+      ...Object.fromEntries(Object.entries(eyes.score).filter(([name])=>name.startsWith('eye')))}})
   }
   function solveFace(a,b){
     const clamp=v=>Math.max(-1,Math.min(1,v))
     const delta=(k,max=.5)=>(a.score[k]||0)-Math.min(max,b.score[k]||0)
     const mean=(k,max)=>.5*(delta(k+'Left',max)+delta(k+'Right',max))
-    const smile=ramp(mean('mouthSmile',.32),.045,.78)
+    // The subject's right cheek is on the model's left in the mirrored view.
+    const corner=side=>ramp(delta('mouthSmile'+side,.32),.045,.78)
+    const cornerL=corner('Right'),cornerR=corner('Left')
+    const smile=(cornerL+cornerR)*.5
     function lid(side,other){
       const ratio=a[side].gap/Math.max(.125,b[side].gap)
       // Reject false closures on the open side of a wink.
@@ -1424,7 +1427,16 @@ function kneeFromPose(pitch,bodyPitch) {
       const l=L>.52?L:0,r=R>.52?R:0
       if(!l&&!r)return 0
       const shift=((b.L[k]-a.L[k])*l+(b.R[k]-a.R[k])*r)/(l+r)
-      return clamp(zone(shift,mute)*gain)
+      const iris=clamp(zone(shift,mute)*gain)
+      // Fuse independent iris and lid-relative estimates, excluding the closed eye.
+      const look=side=>{
+        const score=dir=>delta('eyeLook'+dir+side,1)
+        if(k==='y')return score('Up')-score('Down')
+        return (score('Out')-score('In'))*(side==='Right'?1:-1)
+      }
+      const direction=(look('Right')*l+look('Left')*r)/(l+r)
+      const mix=ramp(Math.abs(direction),.04,.22)*.35
+      return iris*(1-mix)+clamp(direction*1.9)*mix
     }
     const brow=s=>clamp(zone(a[s].height-b[s].height,.025)*2.1)
     const tilt=s=>clamp(zone(a[s].slope-b[s].slope,.033)*2.3)
@@ -1440,7 +1452,7 @@ function kneeFromPose(pitch,bodyPitch) {
       u:round*(1-big),e:(1-round)*wide*spread,o:round*big}
     const open=speak*Math.min(1,aperture*(1-.16*round)+.16*round)
     return {L,R,x:gaze('x',.015,7.6),y:gaze('y',.015,16),bL:brow('L'),bR:brow('R'),
-      aL:tilt('L'),aR:tilt('R'),smile,open,weights}
+      aL:tilt('L'),aR:tilt('R'),smile,cornerL,cornerR,open,weights}
   }
 
   const cameraLooks={"smug":{"EyeLOpen":0.8,"EyeROpen":0.8,"EyeExpr":0,"BrowLAngle":-0.35,"BrowRAngle":-0.35,"EarTilt":0.25,"Cheek":0.25,"MouthForm":1},"smile":{"MouthForm":1,"EyeLOpen":1.13,"EyeROpen":1.13,"BrowLY":0.3,"BrowRY":0.3,"BrowLAngle":0.2,"BrowRAngle":0.2,"Cheek":0.5,"EarTilt":0.35},"shy":{"Cheek":1,"MouthForm":0.4,"EyeBallY":-0.4,"BrowLAngle":0.5,"BrowRAngle":0.5,"EarTilt":-0.7},"angry":{"EyeTilt":1,"BrowLY":-0.7,"BrowRY":-0.7,"BrowLAngle":-0.9,"BrowRAngle":-0.9,"EarTilt":-0.55,"MouthForm":-0.55,"MouthShrug":0.22},"surprised":{"BrowLY":0.9,"BrowRY":0.9,"EarTilt":1,"MouthRestO":1},"teasing":{"EyeExpr":1,"EarTilt":0.45,"Cheek":0.3,"MouthForm":1,"BrowLY":0.52,"BrowLAngle":0.71,"BrowRY":0.34,"BrowRAngle":0.71},"sleepy":{"EyeLOpen":0.64,"EyeROpen":0.64,"BrowLY":-0.45,"BrowRY":-0.45,"EarTilt":-0.55,"MouthPuckerWiden":-0.25},"flustered":{"EyeExpr":2,"EarTilt":-0.95,"BrowLY":0.16,"BrowLAngle":0.94,"BrowRY":0.16,"BrowRAngle":0.94,"MouthRestO":1,"MouthForm":0},"sad":{"EyeTilt":-1,"BrowLY":-0.45,"BrowRY":-0.45,"BrowLAngle":0.85,"BrowRAngle":0.85,"EarTilt":-0.85,"MouthForm":-0.35,"MouthPuckerWiden":-0.25}}
@@ -1449,7 +1461,7 @@ function kneeFromPose(pitch,bodyPitch) {
     sad: { BrowLY:-.5, BrowRY:-.5, BrowLAngle:.9, BrowRAngle:.9, BrowLForm:.4, BrowRForm:.4, MouthForm:-.5 },
     angry: { BrowLY:-.8, BrowRY:-.8, BrowLAngle:-.8, BrowRAngle:-.8, MouthForm:-1 }
   })
-  const restFace={L:1,R:1,x:0,y:0,bL:0,bR:0,aL:0,aR:0,smile:0,open:0,weights:{}}
+  const restFace={L:1,R:1,x:0,y:0,bL:0,bR:0,aL:0,aR:0,smile:0,cornerL:0,cornerR:0,open:0,weights:{}}
   let aimFace=restFace
   const currentFace={...restFace}
   const faceParams=new Set(['EyeLOpen','EyeROpen','EyeBallX','EyeBallY','BrowLY','BrowRY',
@@ -1466,7 +1478,8 @@ function kneeFromPose(pitch,bodyPitch) {
     for(const k of Object.keys(restFace)){
       if(k==='weights')continue
       const eye=(k==='L'||k==='R')
-      const tau=eye ? (aimFace[k]<q[k] ? .013 : .039) : (k==='x'||k==='y' ? .055 : .071)
+      const moving=ramp(Math.abs(aimFace[k]-q[k]),.05,.38)
+      const tau=eye ? (aimFace[k]<q[k] ? .013 : .039) : .085-.056*moving
       q[k]+=(aimFace[k]-q[k])*(1-Math.exp(-dt/tau))
     }
     // Preserve each preset's neutral shape while layering the tracked deltas.
@@ -1476,7 +1489,7 @@ function kneeFromPose(pitch,bodyPitch) {
       v[eye]=(v[eye]??1)*(q[side]<.065?0:q[side])
       v[brow+'Y']=limit((v[brow+'Y']||0)+q['b'+side]*.78,1)
       v[brow+'Angle']=limit((v[brow+'Angle']||0)+q['a'+side]*.65,1)
-      v['MouthCorner'+side]=.55*q.smile
+      v['MouthCorner'+side]=.55*q['corner'+side]
     }
     v.EyeBallX=q.x;v.EyeBallY=limit(q.y+(v.EyeBallY||0),1)
     v.MouthForm=(v.MouthForm||0)+(1-(v.MouthForm||0))*q.smile
@@ -1493,7 +1506,16 @@ function kneeFromPose(pitch,bodyPitch) {
   const video=document.createElement('video')
   video.muted=true;video.playsInline=true
   let mode='',token=0,tracker=null,stream=null,baseline=null,latest=null
-  let lastFrame=-1,lastDetection=-1,lastGood=-Infinity,phase=0
+  let lastFrame=-1,lastDetection=-Infinity,lastGood=-Infinity,phase=0
+  let videoCallback=null,frameReady=false
+  function watchFrames(version){
+    if(!video.requestVideoFrameCallback)return
+    videoCallback=video.requestVideoFrameCallback(()=>{
+      if(token!==version)return
+      frameReady=true
+      watchFrames(version)
+    })
+  }
   let targetPose={X:0,Y:0,Z:0,lean:0},pose={X:0,Y:0,Z:0,lean:0}
   const hint=document.querySelector('.hint'),pointerHint=hint.textContent
   function status(state,text){
@@ -1508,6 +1530,8 @@ function kneeFromPose(pitch,bodyPitch) {
     if(!mode)return
     if(mode==='camera')endFace()
     mode='';token++;$('stop-camera').hidden=true;select.options[0].text='Follow pointer'
+    if(videoCallback!==null)video.cancelVideoFrameCallback?.(videoCallback)
+    videoCallback=null;frameReady=false
     stream?.getTracks().forEach(t=>t.stop());stream=null
     video.pause();video.srcObject=null
     tracker?.close();tracker=null
@@ -1559,7 +1583,7 @@ function kneeFromPose(pitch,bodyPitch) {
       if(token!==version)return
       const t=await makeTracker()
       if(token!==version){t.close();return}
-      tracker=t;status('waiting','Look at the camera to center.')
+      tracker=t;watchFrames(version);status('waiting','Look at the camera to center.')
     }catch(e){if(version===token)failCamera(e)}
   }
   $('stop-camera').onclick=stopFollow
@@ -1571,8 +1595,12 @@ function kneeFromPose(pitch,bodyPitch) {
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='camera')stopFollow()})
   function cameraStep(now){
     if(!tracker)return
-    if(video.readyState>=2&&now-lastDetection>38&&video.currentTime!==lastFrame){
-      lastFrame=video.currentTime;lastDetection=now
+    // Consume at most one new frame per draw. Some mobile browsers stall
+    // frame callbacks for an offscreen video, so retain a clock fallback.
+    const elapsed=now-lastDetection
+    const fallback=(videoCallback===null||elapsed>100)&&video.currentTime!==lastFrame
+    if(video.readyState>=2&&elapsed>=28&&(frameReady||fallback)){
+      frameReady=false;lastFrame=video.currentTime;lastDetection=now
       const detection=tracker.detectForVideo(video,now)
       const f=detection.faceLandmarks[0]
       if(f){
@@ -1610,31 +1638,51 @@ function kneeFromPose(pitch,bodyPitch) {
       const a=Math.sin(phase*1.28)
       targetPose={X:3*a,Y:-3*a*a,Z:14*a,lean:10*a}
     }
-    const factor=1-Math.exp(-dt/.065)
     for(const key of ['X','Y','Z','lean']){
+      const motion=ramp(Math.abs(targetPose[key]-pose[key]),.6,7)
+      const factor=1-Math.exp(-dt/(.095-.064*motion))
       pose[key]+=(targetPose[key]-pose[key])*factor
       if(key!=='lean')player.setParameter('ParamAngle'+key,pose[key])
     }
   }
 
-  const p=player, vowelMesh=p.meshIds.indexOf('ArtMeshMouthOpen')
- function previewVowel(){
-  const i=VOWELS.indexOf(vowel)
-  if(i<0)return
-  const pts=p.meshVertices(vowelMesh)
-  const roll=(held.get('ParamAngleZ')||0)*Math.PI/180,c=Math.cos(roll),s=Math.sin(roll)
-  const xy=Array.from(pts,(val,j)=>j%2===0?val*c+pts[j+1]*s:val*c-pts[j-1]*s)
-  const extent=k=>{const a=xy.filter((_,j)=>j%2===k);return [Math.min(...a),Math.max(...a)]}
-  const [left,right]=extent(0),[top,bottom]=extent(1),cx=(left+right)/2,cy=(top+bottom)/2
-  const sx=[.99,1.15,.78,1.11,.88][i],sy=[1.04,.72,.58,.84,.91][i]
-  const curve=[.3,1.2,0,1.1,0][i],rounding=[0,0,.97,0,.9][i]
-  for(let j=0;j<pts.length;j+=2){
-    const u=(xy[j]-cx)/((right-left)/2),v=(xy[j+1]-cy)/((bottom-top)/2)
-    const k=j<52?1+rounding*(1/Math.max(.5,Math.hypot(u,v))-1):1
-    const x=cx+(xy[j]-cx)*sx*k,y=cy+(xy[j+1]-cy)*sy*k+curve*(.36-u*u)
-    pts[j]=x*c-y*s;pts[j+1]=x*s+y*c
+  const p=player, vowelMesh=p.meshIds.indexOf(emma?'ArtMeshMouthOpen':'ArtMeshObjects5')
+  const shapes=[[.99,1.04,.3,0],[1.15,.72,1.2,0],[.78,.58,0,.97],[1.11,.84,1.1,0],[.88,.91,0,.9]]
+  // Apply once to the freshly evaluated vertices, in the head's local axes.
+  function shapeSpeech(manual,fade,roll){
+    if(vowelMesh<0)return
+    const pts=p.meshVertices(vowelMesh)
+    if(pts.length!==(emma?88:74))return
+    let sx=1,sy=1,curve=0,round=0,slant=0
+    if(emma){
+      for(let i=0;i<VOWELS.length;i++){
+        const w=manual?Number(vowel===VOWELS[i]):vowelW[VOWELS[i]]*fade
+        const [x,y,lift,radius]=shapes[i]
+        sx+=(x-1)*w;sy+=(y-1)*w;curve+=lift*w;round+=radius*w
+      }
+    }else{
+      // The visible E-chan speech mesh has native U/O controls only.
+      sx+=fade*(.14*vowelW.i+.09*vowelW.e)
+      sy-=fade*(.18*vowelW.i+.08*vowelW.e)
+      slant=fade*.08*(currentFace.cornerR-currentFace.cornerL)
+    }
+    const c=Math.cos(roll),s=Math.sin(roll)
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+    for(let j=0;j<pts.length;j+=2){
+      const x=pts[j]*c+pts[j+1]*s,y=pts[j+1]*c-pts[j]*s
+      left=Math.min(left,x);right=Math.max(right,x)
+      top=Math.min(top,y);bottom=Math.max(bottom,y)
+    }
+    if(!(right>left&&bottom>top))return
+    const cx=(left+right)/2,cy=(top+bottom)/2
+    for(let j=0;j<pts.length;j+=2){
+      const dx=pts[j]*c+pts[j+1]*s-cx,dy=pts[j+1]*c-pts[j]*s-cy
+      const u=dx*2/(right-left),v=dy*2/(bottom-top)
+      const k=j<52?1+round*(1/Math.max(.5,Math.hypot(u,v))-1):1
+      const x=cx+dx*sx*k,y=cy+dy*sy*k+curve*(.36-u*u)+dx*slant
+      pts[j]=x*c-y*s;pts[j+1]=x*s+y*c
+    }
   }
- }
 
   const origUpdate=player.update.bind(player);
   player.update=dt=>{
@@ -1643,10 +1691,11 @@ function kneeFromPose(pitch,bodyPitch) {
     player.setParameter(blushId,Number(tint.value));
     stepFollow(dt);
     let level=Number($('mouth').value),weights={};
+    const trackingMouth=mode==='camera'&&!vowel&&!talk&&level===0
     if(vowel){level=VOWEL_OPEN[vowel];weights[vowel]=1}
     else if(mic){const r=mic.read();level=r.vol;weights=r.w;$('mic-status').textContent=r.top.toUpperCase()}
     else if(talk){const r=babble(dt);level=r.open;if(r.vowel)weights[r.vowel]=1}
-    else if(mode==='camera'&&level===0){level=aimFace.open;weights=aimFace.weights}
+    else if(trackingMouth){level=aimFace.open;weights=aimFace.weights}
     const k=1-Math.exp(-dt/.043);
     open+=(level-open)*k;
     const tongue=activeState.get('tongue_out')||held.get('ParamTongue')>=.5;
@@ -1697,7 +1746,12 @@ function kneeFromPose(pitch,bodyPitch) {
     if(tongue)player.setParameter('ParamMouthPressLipOpen',-1);
     player.behaviors(mode==='camera'?0:autoMotion ? ((held.has('ParamEyeLOpen')||held.has('ParamEyeROpen')||select.value&&!sweep?0:1) | (mode||sweep||select.value||[...held.keys()].some(k=>/^Param(Angle|EyeBall)/.test(k))?0:4)) : 0);
     origUpdate(dt);
-    if(emma&&vowel)previewVowel();
+    const manualVowel=emma&&vowel
+    if(manualVowel||(trackingMouth&&!tongue&&open>.065&&!held.has('ParamMouthOpenY')&&
+        !VOWELS.some(v=>held.has(VOWEL_PARAM[v])))){
+      const roll=held.get('ParamAngleZ')??(mode==='camera'?pose.Z:0)
+      shapeSpeech(manualVowel,ramp(open,.065,.16),roll*Math.PI/180)
+    }
     if($('frame').value==='full'){
       fit();
       const a=centre(),s=player.view.zoom*Math.min(canvas.clientWidth/player.width,canvas.clientHeight/player.height);
